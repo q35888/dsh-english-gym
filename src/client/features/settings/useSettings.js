@@ -5,6 +5,9 @@ import {
   PHONETIC_MODES,
   REASONING_EFFORTS,
   REPORT_LEVELS,
+  TTS_ACCENTS,
+  TTS_AUTO_MODES,
+  TTS_RATES,
 } from '#shared/constants.js'
 import { api } from '#client/core/api.js'
 import { shallowEqual, store, useSharedSelector } from '#client/core/store.js'
@@ -125,6 +128,12 @@ export function useSettings({ onTopicChange, onPhraseConfigChange, onReportConfi
         'liveCoach',
         'liveCoachMode',
         'wordFirstLetterHint',
+        'ttsEnabled',
+        'ttsAccent',
+        'ttsRate',
+        'ttsAutoWord',
+        'ttsWordContent',
+        'ttsOnCorrect',
       ]) {
         if (optimisticPatch && optimisticPatch[key] !== undefined) scalarPatch[key] = optimisticPatch[key]
       }
@@ -207,13 +216,17 @@ export function useSettings({ onTopicChange, onPhraseConfigChange, onReportConfi
     [onTopicChange, onPhraseConfigChange, onReportConfigChange],
   )
 
-  const settings = data ? data.settings : sharedSettings
+  // 顶栏静音直接更新共享状态，不能继续展示旧的设置页快照。
+  const settings = data ? { ...data.settings, ttsEnabled: sharedSettings.ttsEnabled } : sharedSettings
   const directions = data ? data.directions : []
   const levels = mergeOptionMeta(data && data.levels, REPORT_LEVELS)
   const retentions = mergeOptionMeta(data && data.retentions, FSRS_RETENTIONS)
   const reasoningEfforts = mergeOptionMeta(data && data.reasoningEfforts, REASONING_EFFORTS)
   const phoneticModes = mergeOptionMeta(data && data.phoneticModes, PHONETIC_MODES)
   const liveCoachModes = mergeOptionMeta(data && data.liveCoachModes, LIVE_COACH_MODES)
+  const ttsAccents = mergeOptionMeta(data && data.ttsAccents, TTS_ACCENTS)
+  const ttsRates = mergeOptionMeta(data && data.ttsRates, TTS_RATES)
+  const ttsAutoModes = mergeOptionMeta(data && data.ttsAutoModes, TTS_AUTO_MODES)
   const customTopics = settings.customTopics || []
   const activeId = settings.topicId
   const activeLevel = settings.reportLevel || 'B1'
@@ -221,6 +234,9 @@ export function useSettings({ onTopicChange, onPhraseConfigChange, onReportConfi
   const activeReasoningEffort = settings.reasoningEffort || 'off'
   const activePhoneticMode = (sharedSettings && sharedSettings.phoneticMode) || settings.phoneticMode || 'ipa'
   const activeLiveCoachMode = (sharedSettings && sharedSettings.liveCoachMode) || settings.liveCoachMode || 'both'
+  const activeTtsAccent = (sharedSettings && sharedSettings.ttsAccent) || settings.ttsAccent || 'us'
+  const activeTtsRate = (sharedSettings && sharedSettings.ttsRate) || settings.ttsRate || 'normal'
+  const activeTtsAutoWord = (sharedSettings && sharedSettings.ttsAutoWord) || settings.ttsAutoWord || 'after'
 
   const chooseDirection = (id) => {
     if (id === activeId) return
@@ -250,6 +266,21 @@ export function useSettings({ onTopicChange, onPhraseConfigChange, onReportConfi
   const chooseLiveCoachMode = (value) => {
     if (!value || value === activeLiveCoachMode) return
     save({ liveCoachMode: value }, false)
+  }
+
+  const chooseTtsAccent = (value) => {
+    if (!value || value === activeTtsAccent) return
+    save({ ttsAccent: value }, false)
+  }
+
+  const chooseTtsRate = (value) => {
+    if (!value || value === activeTtsRate) return
+    save({ ttsRate: value }, false)
+  }
+
+  const chooseTtsAutoWord = (value) => {
+    if (!value || value === activeTtsAutoWord) return
+    save({ ttsAutoWord: value }, false)
   }
 
   const toggleWeeklyReport = async () => {
@@ -321,6 +352,9 @@ export function useSettings({ onTopicChange, onPhraseConfigChange, onReportConfi
     reasoningEfforts,
     phoneticModes,
     liveCoachModes,
+    ttsAccents,
+    ttsRates,
+    ttsAutoModes,
     customTopics,
     activeId,
     activeLevel,
@@ -328,6 +362,9 @@ export function useSettings({ onTopicChange, onPhraseConfigChange, onReportConfi
     activeReasoningEffort,
     activePhoneticMode,
     activeLiveCoachMode,
+    activeTtsAccent,
+    activeTtsRate,
+    activeTtsAutoWord,
     banks,
     activeBankId,
     builtinBanks,
@@ -345,6 +382,9 @@ export function useSettings({ onTopicChange, onPhraseConfigChange, onReportConfi
     chooseReasoningEffort,
     choosePhoneticMode,
     chooseLiveCoachMode,
+    chooseTtsAccent,
+    chooseTtsRate,
+    chooseTtsAutoWord,
     addCustom,
     removeCustom,
     setRetries,

@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { prefersReducedMotion } from '#client/components/motion.js'
+import { useSharedSelector } from '#client/core/store.js'
+import { playTts, useTtsState } from '#client/core/tts.js'
+import { SpeakButton, SpeakIcon } from '#client/components/SpeakButton.jsx'
 
 export const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六']
 const WORD_LIMIT = 5
@@ -16,6 +19,8 @@ export function DashboardHistoryList({
   onGoPage,
 }) {
   const [expanded, setExpanded] = useState({})
+  const ttsEnabled = useSharedSelector((s) => !(s.settings && s.settings.ttsEnabled === false))
+  const ttsState = useTtsState()
   const closeTimersRef = useRef({})
   const openRafsRef = useRef({})
 
@@ -77,19 +82,53 @@ export function DashboardHistoryList({
     }
   }
 
-  const renderWordChip = (w, key, animCls, animStyle) => (
-    <span className={'eg-wchip ' + (w.ok ? 'ok' : 'bad') + animCls} style={animStyle} key={key} title={w.ok ? '拼对了' : '没拼对'}>
-      <span className="w">{w.en}</span>
-      {w.zh ? <span className="m">{w.zh}</span> : null}
-    </span>
-  )
+  const renderWordChip = (w, key, animCls, animStyle) => {
+    const canSpeak = Boolean(ttsEnabled && w.en)
+    const speakKey = 'hist-w-' + key + '-' + String(w.en || '').toLowerCase()
+    const isPlaying = canSpeak && ttsState.activeKey === speakKey && ttsState.status === 'playing'
+    return (
+      <span
+        className={'eg-wchip ' + (w.ok ? 'ok' : 'bad') + (canSpeak ? ' is-speakable' : '') + animCls}
+        style={animStyle}
+        key={key}
+        role={canSpeak ? 'button' : undefined}
+        tabIndex={canSpeak ? 0 : undefined}
+        title={(w.ok ? '拼对了' : '没拼对') + (canSpeak ? ' · 点击朗读' : '')}
+        onClick={canSpeak ? () => playTts({ key: speakKey, text: w.en }) : undefined}
+        onKeyDown={
+          canSpeak
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  playTts({ key: speakKey, text: w.en })
+                }
+              }
+            : undefined
+        }
+      >
+        {canSpeak ? <SpeakIcon status={isPlaying ? 'playing' : 'idle'} size={11} /> : null}
+        <span className="w">{w.en}</span>
+        {w.zh ? <span className="m">{w.zh}</span> : null}
+      </span>
+    )
+  }
 
   const renderPhraseRow = (p, key, animCls, animStyle) => (
     <div className={'eg-sent ' + (p.ok ? 'ok' : 'bad') + animCls} style={animStyle} key={key}>
       <span className="mark">{p.ok ? '✓' : '✗'}</span>
       <div className="body">
         <div className="zh">{p.zh}</div>
-        {p.en ? <div className="en">{p.en}</div> : null}
+        {p.en ? (
+          <div className="eg-sent-en-row">
+            <div className="en">{p.en}</div>
+            <SpeakButton
+              speakKey={'hist-p-' + key + '-' + p.en.slice(0, 24)}
+              text={p.en}
+              variant="mini"
+              title="朗读历史句子"
+            />
+          </div>
+        ) : null}
       </div>
     </div>
   )

@@ -1,4 +1,5 @@
 import React from 'react'
+import { SpeakButton } from '#client/components/SpeakButton.jsx'
 import { annotateSentenceSegments } from './reportHighlight.js'
 
 function hasSentenceHint(s) {
@@ -249,6 +250,18 @@ export function ReportParagraph({
                             <>
                               <div className="eg-rslot-zh">
                                 {s.zh}
+                                {s.en ? (
+                                  <SpeakButton
+                                    className="eg-rslot-spk"
+                                    speakKey={'report-sent-' + index + '-' + si}
+                                    text={s.en}
+                                    variant="pill"
+                                    label="朗读"
+                                    playingLabel="停止"
+                                    tabIndex={rowOpen ? undefined : -1}
+                                    title="朗读本句英文"
+                                  />
+                                ) : null}
                                 <button
                                   type="button"
                                   className={'eg-rslot-btn' + (expOpen ? ' is-active' : '')}

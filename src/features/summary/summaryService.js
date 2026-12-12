@@ -51,6 +51,14 @@ function formatSummary({
       unread: coachSummary.unread,
       latest: coachSummary.latest,
     },
+    tts: {
+      enabled: normSettings.ttsEnabled,
+      accent: normSettings.ttsAccent,
+      rate: normSettings.ttsRate,
+      autoWord: normSettings.ttsAutoWord,
+      wordContent: normSettings.ttsWordContent,
+      onCorrect: normSettings.ttsOnCorrect,
+    },
     ...(weeklySvc ? { weekly: weeklySvc.getQuickSummary() } : {}),
   }
 }

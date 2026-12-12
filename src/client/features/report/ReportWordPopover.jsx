@@ -1,5 +1,6 @@
 import React from 'react'
 import { formatPos } from '#client/core/text.js'
+import { SpeakButton } from '#client/components/SpeakButton.jsx'
 
 export function ReportWordPopover({ active, popPos, popRef, onCancelClose, onLeave, onClose }) {
   if (!active) return null
@@ -34,11 +35,19 @@ export function ReportWordPopover({ active, popPos, popRef, onCancelClose, onLea
           <span className="eg-rpop-word">{active.text}</span>
           {activeLemma ? <span className="eg-rpop-lemma">{'→ ' + activeLemma}</span> : null}
         </div>
-        {active.pinned ? (
-          <button type="button" className="eg-rpop-close" aria-label="关闭释义" onClick={onClose}>
-            ×
-          </button>
-        ) : null}
+        <div className="eg-rpop-actions">
+          <SpeakButton
+            speakKey={'rpop-' + String(active.text || '').toLowerCase()}
+            text={active.text}
+            variant="mini"
+            title={'朗读 ' + active.text}
+          />
+          {active.pinned ? (
+            <button type="button" className="eg-rpop-close" aria-label="关闭释义" onClick={onClose}>
+              ×
+            </button>
+          ) : null}
+        </div>
       </div>
       {activePos || active.item.fromBank ? (
         <div className="eg-rpop-tags">

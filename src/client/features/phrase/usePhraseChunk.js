@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '#client/core/api.js'
 import { store } from '#client/core/store.js'
+import { stopTts } from '#client/core/tts.js'
 
 export function usePhraseChunk({ open, active }) {
   const [drill, setDrill] = useState({ card: null, result: null, selected: '' })
@@ -16,6 +17,7 @@ export function usePhraseChunk({ open, active }) {
   categoryRef.current = category
 
   const loadNext = useCallback(async ({ excludeChunkKey = '', nextCategory } = {}) => {
+    stopTts()
     const targetCategory = nextCategory !== undefined ? nextCategory : categoryRef.current
     const gen = ++genRef.current
     setBusy(true)

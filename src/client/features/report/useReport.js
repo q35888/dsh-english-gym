@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '#client/core/api.js'
+import { stopTts } from '#client/core/tts.js'
 
 function localDayKey(date = new Date()) {
   const y = date.getFullYear()
@@ -69,6 +70,7 @@ export function useReport({ open, active }) {
 
   const refresh = useCallback(
     async (force) => {
+      if (force) stopTts()
       const gen = ++genRef.current
       if (abortRef.current) abortRef.current.abort()
       if (enrichAbortRef.current) {

@@ -7,6 +7,7 @@ import { FSRS_RATINGS } from './wordSrsFormat.js'
 
 export function WordFeedback({
   res,
+  itemId,
   revealed,
   busy,
   rateBusy,
@@ -87,7 +88,7 @@ export function WordFeedback({
           phoneticMode={phoneticMode}
           onCyclePhoneticMode={onCyclePhoneticMode}
         />
-        <WordExampleBlock example={res.example} exampleZh={res.exampleZh} word={res.reference} highlight={true} />
+        <WordExampleBlock itemId={itemId} example={res.example} exampleZh={res.exampleZh} word={res.reference} highlight={true} />
         <WordMorphemeBlock
           word={res.reference}
           meaning={res.zh}
@@ -110,7 +111,7 @@ export function WordFeedback({
           </div>
         </div>
       </div>
-      <div className={'eg-collapse eg-word-reveal' + (revealed ? ' open' : '')} aria-hidden={revealed ? 'false' : 'true'}>
+      <div className={'eg-collapse eg-word-reveal' + (revealed ? ' open' : '')} aria-hidden={revealed ? 'false' : 'true'} inert={revealed ? undefined : true}>
         <div className="eg-collapse-inner">
           {res.revealed ? (
             <div className="eg-word-miss is-reveal">
@@ -129,7 +130,7 @@ export function WordFeedback({
             phoneticMode={phoneticMode}
             onCyclePhoneticMode={onCyclePhoneticMode}
           />
-          <WordExampleBlock example={res.example} exampleZh={res.exampleZh} word={res.reference} highlight={true} />
+          <WordExampleBlock itemId={itemId} example={res.example} exampleZh={res.exampleZh} word={res.reference} highlight={true} />
           <WordMorphemeBlock
             word={res.reference}
             meaning={res.zh}

@@ -1,7 +1,10 @@
 import React, { useEffect, useRef } from 'react'
 import { SegmentedChoice } from '#client/components/SegmentedChoice.jsx'
+import { SpeakButton } from '#client/components/SpeakButton.jsx'
 import { SwitchRow } from '#client/components/SwitchRow.jsx'
 import { formatDshStatusLabel, formatScheduleLabel } from '#client/core/format.js'
+import { stopTts } from '#client/core/tts.js'
+import { TTS_WORD_CONTENT } from '#shared/constants.js'
 
 export function SettingsPracticeSection({
   settings,
@@ -11,6 +14,12 @@ export function SettingsPracticeSection({
   activePhoneticMode,
   liveCoachModes,
   activeLiveCoachMode,
+  ttsAccents,
+  activeTtsAccent,
+  ttsRates,
+  activeTtsRate,
+  ttsAutoModes,
+  activeTtsAutoWord,
   weekly,
   weeklyBusy,
   onToggleWeekly,
@@ -20,6 +29,9 @@ export function SettingsPracticeSection({
   onChooseReasoningEffort,
   onChoosePhoneticMode,
   onChooseLiveCoachMode,
+  onChooseTtsAccent,
+  onChooseTtsRate,
+  onChooseTtsAutoWord,
 }) {
   const effortOptions = Array.isArray(reasoningEfforts) ? reasoningEfforts : []
   const selectableEfforts = effortOptions.filter((item) => item.id !== 'off')
@@ -32,6 +44,15 @@ export function SettingsPracticeSection({
   const liveCoachOn = Boolean(settings && settings.liveCoach)
   const currentCoachMode = activeLiveCoachMode || 'both'
   const activeCoachObj = coachOptions.find((item) => item.id === currentCoachMode) || coachOptions[0] || null
+  const ttsOn = !(settings && settings.ttsEnabled === false)
+  const accentOptions = Array.isArray(ttsAccents) ? ttsAccents : []
+  const rateOptions = Array.isArray(ttsRates) ? ttsRates : []
+  const autoOptions = Array.isArray(ttsAutoModes) ? ttsAutoModes : []
+  const currentTtsAccent = activeTtsAccent || 'us'
+  const currentTtsRate = activeTtsRate || 'normal'
+  const currentTtsAutoWord = activeTtsAutoWord || 'after'
+  const wordContent = settings.ttsWordContent || 'word'
+  const onCorrect = settings.ttsOnCorrect !== false
   const weeklyOn = Boolean(weekly ? weekly.enabled : settings && settings.weeklyReport)
   const weeklySchedLabel = formatScheduleLabel(weekly)
   const weeklyDshStatus = formatDshStatusLabel(weekly && weekly.dshStatus)
@@ -93,11 +114,115 @@ export function SettingsPracticeSection({
                       e-<strong>KA</strong>-me-deit
                     </span>
                   ) : null}
+                  <SpeakButton
+                    speakKey={'preview-accommodate-' + currentTtsAccent + '-' + currentTtsRate}
+                    text="accommodate"
+                    accent={currentTtsAccent}
+                    rate={currentTtsRate}
+                    variant="mini"
+                    title="试听当前口音与语速"
+                  />
                 </div>
               )
             }}
           </SegmentedChoice>
         </div>
+
+        <SwitchRow
+          title="语音朗读"
+          desc="未缓存的文字由微软在线合成语音。断网时尝试系统声音，关闭后不再朗读。"
+          ariaLabel="语音朗读"
+          checked={ttsOn}
+          onToggle={() => {
+            if (ttsOn) stopTts()
+            onSave({ ttsEnabled: !ttsOn }, false)
+          }}
+        >
+          <div className={'eg-collapse' + (ttsOn ? ' open' : '')} aria-hidden={ttsOn ? 'false' : 'true'}>
+            <div className="eg-collapse-inner">
+              <div className="eg-setting-sub is-stack">
+                <div className="eg-tts-sub-block">
+                  <div className="eg-effort-head">
+                    <div className="eg-sub-title">默认口音</div>
+                    <div className="eg-fb-head-actions">
+                      <SpeakButton
+                        speakKey={'sample-' + currentTtsAccent + '-' + currentTtsRate}
+                        text="Let's walk through this together."
+                        accent={currentTtsAccent}
+                        rate={currentTtsRate}
+                        variant="pill"
+                        label="试听"
+                        playingLabel="停止"
+                        tabIndex={ttsOn ? undefined : -1}
+                        title="按当前口音与语速试听示范句"
+                      />
+                    </div>
+                  </div>
+                  <SegmentedChoice
+                    className="eg-phonetic-mode-list"
+                    items={accentOptions}
+                    value={currentTtsAccent}
+                    tabIndex={ttsOn ? undefined : -1}
+                    showDetail={false}
+                    onSelect={onChooseTtsAccent}
+                  />
+                </div>
+
+                <div className="eg-tts-sub-block">
+                  <div className="eg-effort-head">
+                    <div className="eg-sub-title">朗读语速</div>
+                  </div>
+                  <SegmentedChoice
+                    className="eg-phonetic-mode-list"
+                    items={rateOptions}
+                    value={currentTtsRate}
+                    tabIndex={ttsOn ? undefined : -1}
+                    showDetail={false}
+                    onSelect={onChooseTtsRate}
+                  />
+                </div>
+
+                <div className="eg-tts-sub-block">
+                  <div className="eg-sub-title">单词跟读</div>
+                  <SegmentedChoice
+                    className="eg-phonetic-mode-list"
+                    items={autoOptions}
+                    value={currentTtsAutoWord}
+                    tabIndex={ttsOn ? undefined : -1}
+                    showDetail={false}
+                    onSelect={onChooseTtsAutoWord}
+                  />
+                  <SegmentedChoice
+                    className="eg-phonetic-mode-list eg-word-content"
+                    items={TTS_WORD_CONTENT}
+                    value={wordContent}
+                    tabIndex={ttsOn ? undefined : -1}
+                    onSelect={(value) => value !== wordContent && onSave({ ttsWordContent: value }, false)}
+                  />
+                </div>
+                <div className="eg-tts-sub-block">
+                  <div className="eg-setting-head">
+                    <div className="eg-sub-title">答对时朗读例句</div>
+                    <button
+                      type="button"
+                      className="eg-switch"
+                      role="switch"
+                      aria-label="答对时朗读例句"
+                      aria-checked={onCorrect}
+                      tabIndex={ttsOn ? undefined : -1}
+                      onClick={() => onSave({ ttsOnCorrect: !onCorrect }, false)}
+                    />
+                  </div>
+                  {currentTtsAutoWord === 'after' && (onCorrect || wordContent === 'sentence') ? (
+                    <div className="eg-setting-desc">
+                      {wordContent === 'word' ? '先读例句，再读单词。' : onCorrect ? '与答后跟读合并，例句只读一次。' : '答后跟读仍会读整句。'}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          </div>
+        </SwitchRow>
 
         <SwitchRow
           title="深度思考"

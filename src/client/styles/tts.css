@@ -1,0 +1,299 @@
+/* ===== TTS pronunciation & audio learning controls ===== */
+.eg-spk {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--eg-ink-2);
+  font: 600 11px/1 var(--eg-font);
+  cursor: pointer;
+  flex: 0 0 auto;
+  vertical-align: middle;
+  transition: background var(--eg-dur) ease, border-color var(--eg-dur) ease, color var(--eg-dur) ease, transform .12s ease;
+}
+.eg-spk:hover {
+  background: var(--eg-bg-2);
+  border-color: var(--eg-line);
+  color: var(--eg-ink);
+}
+.eg-spk:active { transform: scale(.94); }
+.eg-spk:focus-visible { outline: 2px solid var(--eg-accent); outline-offset: 1px; }
+
+.eg-spk-icon {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 7px;
+}
+.eg-spk-mini {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 5px;
+}
+.eg-spk-pill {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border-color: var(--eg-line);
+  background: var(--eg-bg);
+}
+.eg-spk-pill:hover {
+  background: var(--eg-bg-2);
+  border-color: var(--eg-line-2);
+}
+
+.eg-spk.is-loading,
+.eg-spk.is-playing {
+  color: var(--eg-accent-ink);
+  border-color: color-mix(in srgb, var(--eg-accent) 32%, var(--eg-line));
+  background: color-mix(in srgb, var(--eg-accent) 10%, var(--eg-bg));
+}
+.eg-spk.is-error {
+  color: var(--eg-bad);
+  border-color: color-mix(in srgb, var(--eg-bad) 32%, var(--eg-line));
+  background: color-mix(in srgb, var(--eg-bad) 8%, var(--eg-bg));
+}
+
+.eg-spk-spin {
+  width: 11px;
+  height: 11px;
+  border-width: 1.5px;
+}
+.eg-spk-svg {
+  display: block;
+  flex: 0 0 auto;
+}
+.eg-spk-svg.is-playing .eg-spk-w1 {
+  animation: eg-spk-wave 1.05s ease-in-out infinite;
+}
+.eg-spk-svg.is-playing .eg-spk-w2 {
+  animation: eg-spk-wave 1.05s ease-in-out .22s infinite;
+}
+@keyframes eg-spk-wave {
+  0%, 100% { opacity: .28; }
+  50% { opacity: 1; }
+}
+
+/* 留出静音按钮的宽度，默认面板仍能看到「设置」。 */
+.eg-head:has(.eg-head-mute) .eg-tab { padding-inline: 4px; }
+.eg-head:has(.eg-tab-badge) .eg-tab { padding-inline: 3px; }
+.eg-head:has(.eg-tab-badge) .eg-tabs { gap: 0; }
+/* 面板顶栏静音快捷按钮（与关闭按钮对称） */
+.eg-head-right {
+  gap: 2px;
+}
+.eg-head-mute {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--eg-ink-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--eg-dur) ease, color var(--eg-dur) ease;
+}
+.eg-head-mute:hover {
+  background: var(--eg-bg-2);
+  color: var(--eg-ink);
+}
+.eg-head-mute.is-muted {
+  color: var(--eg-ink-2);
+  opacity: .56;
+}
+.eg-head-mute.is-muted:hover {
+  opacity: 1;
+}
+.eg-head-mute:focus-visible {
+  outline: 2px solid var(--eg-accent);
+  outline-offset: 1px;
+}
+
+/* 音标 / 通俗拼读胶囊可点击发声 */
+.eg-phonetic-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px 2px 4px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--eg-ink-2);
+  font: inherit;
+  cursor: pointer;
+  transition: background var(--eg-dur) ease, border-color var(--eg-dur) ease, color var(--eg-dur) ease;
+}
+.eg-phonetic-btn:hover {
+  background: var(--eg-bg-2);
+  border-color: var(--eg-line);
+  color: var(--eg-ink);
+}
+.eg-phonetic-btn:hover .eg-phonetic-ipa,
+.eg-phonetic-btn:hover .eg-respell-word {
+  color: var(--eg-ink);
+}
+.eg-phonetic-btn.is-playing,
+.eg-phonetic-btn.is-loading {
+  background: color-mix(in srgb, var(--eg-accent) 9%, var(--eg-bg-2));
+  border-color: color-mix(in srgb, var(--eg-accent) 30%, var(--eg-line));
+  color: var(--eg-accent-ink);
+}
+.eg-phonetic-btn:focus-visible {
+  outline: 2px solid var(--eg-accent);
+  outline-offset: 1px;
+}
+.eg-phonetic-btn .eg-spk-svg {
+  opacity: .62;
+  transition: opacity var(--eg-dur) ease, color var(--eg-dur) ease;
+}
+.eg-phonetic-btn:hover .eg-spk-svg,
+.eg-phonetic-btn.is-playing .eg-spk-svg {
+  opacity: 1;
+  color: var(--eg-accent-ink);
+}
+
+@container (max-width: 340px) {
+  .eg-word .eg-phonetics { gap: 4px 5px; }
+  .eg-phonetic-btn { padding-inline: 2px; gap: 4px; }
+  .eg-word .eg-eg.done { padding-inline: 9px; }
+}
+/* 单词听写按钮与例句发声行 */
+.eg-word-listen {
+  margin-left: 2px;
+}
+.eg-eg-en-row {
+  display: inline-flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+}
+.eg-eg-spk {
+  position: relative;
+  top: 2px;
+}
+
+/* 口语伴随 / 短语反馈 / 语块 / 文章内联发声布局 */
+.eg-coach-box-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.eg-coach-box-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.eg-coach-casual-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+.eg-coach-casual-head .eg-coach-lbl {
+  margin-bottom: 0;
+}
+.eg-fb-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.eg-hl-chip.is-speakable {
+  cursor: pointer;
+  transition: border-color var(--eg-dur) ease, background var(--eg-dur) ease;
+}
+.eg-hl-chip.is-speakable:hover {
+  border-color: var(--eg-line-2);
+  background: var(--eg-bg-2);
+}
+.eg-hl-chip.is-speakable.is-playing {
+  border-color: color-mix(in srgb, var(--eg-accent) 36%, var(--eg-line));
+  background: color-mix(in srgb, var(--eg-accent) 8%, var(--eg-bg));
+}
+.eg-chunk-sentence-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.eg-chunk-alt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.eg-rmeta-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.eg-rslot-zh .eg-rslot-spk {
+  margin-left: 7px;
+  vertical-align: 1px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+}
+.eg-rpop-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+.eg-wchip.is-speakable {
+  cursor: pointer;
+}
+.eg-wchip.is-speakable:hover {
+  border-color: var(--eg-line-2);
+}
+.eg-sent-en-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+/* 设置页：发音示例试听与语音缓存行 */
+.eg-tts-sub-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.eg-tts-sub-block .eg-phonetic-mode-list {
+  margin-top: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.eg-tts-sub-block .eg-phonetic-mode-list:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (max-width: 242px) {
+  .eg-tts-sub-block .eg-phonetic-mode-list:not(:has(> :nth-child(2):last-child)) { grid-template-columns: 1fr; }
+}
+.eg-tts-sub-block .eg-effort-btn { min-height: 34px; padding-inline: 4px; }
+.eg-tts-sub-block .eg-effort-head { flex-wrap: wrap; gap: 5px; }
+.eg-tts-sub-block + .eg-tts-sub-block {
+  padding-top: 9px;
+  border-top: 1px dashed var(--eg-line);
+}
+.eg-tts-cache-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px dashed var(--eg-line);
+}

@@ -3,8 +3,10 @@ import { api } from '#client/core/api.js'
 import { useIsoLayoutEffect, useScrollFade } from '#client/core/hooks.js'
 import { useStyle } from '#client/core/style.js'
 import { refreshStats, shallowEqual, store, useSharedSelector } from '#client/core/store.js'
+import { stopTts, useTtsState } from '#client/core/tts.js'
 import { prefersReducedMotion } from '#client/components/motion.js'
 import { Confetti } from '#client/components/Confetti.jsx'
+import { SpeakIcon } from '#client/components/SpeakButton.jsx'
 import { useBoardGeom } from './useBoardGeom.js'
 import { usePhraseDrill } from '#client/features/phrase/usePhraseDrill.js'
 import { usePhraseChunk } from '#client/features/phrase/usePhraseChunk.js'
@@ -54,6 +56,7 @@ export function EnglishGymBoard() {
     coachAnalyzing,
     weeklyUnread,
     weeklyGenerating,
+    ttsEnabled,
   } = useSharedSelector(
     (s) => ({
       open: s.open,
@@ -69,9 +72,11 @@ export function EnglishGymBoard() {
       coachAnalyzing: Boolean(s.coach && s.coach.analyzing),
       weeklyUnread: Number(s.weekly && s.weekly.unread) || 0,
       weeklyGenerating: Boolean(s.weekly && s.weekly.generating),
+      ttsEnabled: !(s.settings && s.settings.ttsEnabled === false),
     }),
     shallowEqual,
   )
+  const ttsState = useTtsState()
   const [tab, setTab] = useState('word')
   const [phraseMode, setPhraseModeState] = useState(readInitialPhraseMode)
   const [mounted, setMounted] = useState(open)
@@ -90,6 +95,7 @@ export function EnglishGymBoard() {
   const settingsLoadedRef = useRef(false)
 
   const selectTab = useCallback((nextId) => {
+    stopTts()
     const prevIdx = TABS.findIndex((item) => item.id === prevTabRef.current)
     const nextIdx = TABS.findIndex((item) => item.id === nextId)
     tabDirRef.current =
@@ -97,6 +103,20 @@ export function EnglishGymBoard() {
     prevTabRef.current = nextId
     setTab(nextId)
   }, [])
+
+  const toggleMute = useCallback(
+    (e) => {
+      if (e && e.detail > 0 && e.currentTarget) e.currentTarget.blur()
+      const next = !ttsEnabled
+      if (!next) stopTts()
+      store.setSettings({ ttsEnabled: next })
+      api('/settings', {
+        method: 'POST',
+        body: JSON.stringify({ ttsEnabled: next }),
+      }).catch(() => {})
+    },
+    [ttsEnabled],
+  )
 
   const {
     geom,
@@ -122,13 +142,15 @@ export function EnglishGymBoard() {
 
   const switchPhraseMode = useCallback((nextMode) => {
     const normalized = nextMode === 'context' ? 'context' : 'chunk'
+    if (normalized === phraseMode) return
+    stopTts()
     setPhraseModeState(normalized)
     try {
       if (typeof localStorage !== 'undefined') localStorage.setItem(PHRASE_MODE_KEY, normalized)
     } catch {
       /* ignore */
     }
-  }, [])
+  }, [phraseMode])
 
   useEffect(() => {
     if (open) {
@@ -136,6 +158,7 @@ export function EnglishGymBoard() {
       setClosing(false)
       return undefined
     }
+    stopTts()
     if (!mounted) return undefined
     if (prefersReducedMotion()) {
       setMounted(false)
@@ -299,6 +322,20 @@ export function EnglishGymBoard() {
           ) : null}
         </div>
         <div className="eg-head-right">
+          <button
+            type="button"
+            className={'eg-head-mute' + (ttsEnabled ? '' : ' is-muted')}
+            onClick={toggleMute}
+            aria-pressed={!ttsEnabled ? 'true' : 'false'}
+            aria-label={ttsEnabled ? '静音（关闭语音朗读）' : '开启语音朗读'}
+            title={ttsEnabled ? '点击静音（关闭语音朗读）' : '已静音，点击恢复语音朗读'}
+          >
+            <SpeakIcon
+              muted={!ttsEnabled}
+              status={ttsEnabled && ttsState.status === 'playing' ? 'playing' : 'idle'}
+              size={14}
+            />
+          </button>
           <button className="eg-close" onClick={() => store.setOpen(false)} title="收起">
             ✕
           </button>

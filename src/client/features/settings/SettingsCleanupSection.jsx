@@ -2,7 +2,15 @@ import React, { useEffect, useRef, useState } from 'react'
 import { CLEANUP_RANGES } from '#shared/constants.js'
 import { api } from '#client/core/api.js'
 import { store } from '#client/core/store.js'
+import { clearTtsMemoryCache, stopTts } from '#client/core/tts.js'
 import { prefersReducedMotion } from '#client/components/motion.js'
+
+function formatBytes(bytes) {
+  const n = Number(bytes) || 0
+  if (n < 1024) return n + ' B'
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB'
+  return (n / (1024 * 1024)).toFixed(1) + ' MB'
+}
 
 export function SettingsCleanupSection({ onDataCleared, onError }) {
   const [cleanRange, setCleanRange] = useState('30d')
@@ -11,7 +19,42 @@ export function SettingsCleanupSection({ onDataCleared, onError }) {
   const [displayPreview, setDisplayPreview] = useState(null)
   const [cleanBusy, setCleanBusy] = useState(false)
   const [cleanNotice, setCleanNotice] = useState('')
+  const [ttsCache, setTtsCache] = useState(null)
+  const [ttsCacheBusy, setTtsCacheBusy] = useState(false)
   const previewClearTimerRef = useRef(null)
+
+  useEffect(() => {
+    let alive = true
+    api('/tts/cache')
+      .then((res) => {
+        if (alive && res && typeof res === 'object') setTtsCache(res)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const clearTtsCache = async () => {
+    if (ttsCacheBusy) return
+    setTtsCacheBusy(true)
+    onError('')
+    try {
+      stopTts()
+      clearTtsMemoryCache()
+      const res = await api('/tts/cache/clear', { method: 'POST', body: JSON.stringify({}) })
+      setTtsCache({ files: 0, bytes: 0 })
+      setCleanNotice(
+        res && res.removedFiles
+          ? `已清理 ${res.removedFiles} 条语音缓存（${formatBytes(res.removedBytes)}）`
+          : '本地暂无可清理的语音缓存',
+      )
+    } catch (e) {
+      onError((e && e.message) || '清理语音缓存失败')
+    } finally {
+      setTtsCacheBusy(false)
+    }
+  }
 
   useEffect(() => {
     clearTimeout(previewClearTimerRef.current)
@@ -188,6 +231,24 @@ export function SettingsCleanupSection({ onDataCleared, onError }) {
             </div>
           </div>
           {cleanNotice ? <div className="eg-notice eg-clean-notice">{cleanNotice}</div> : null}
+          <div className="eg-tts-cache-row">
+            <div className="eg-setting-info">
+              <div className="eg-sub-title">语音缓存</div>
+              <div className="eg-setting-desc">
+                {ttsCache && ttsCache.files > 0
+                  ? `已缓存 ${ttsCache.files} 条朗读音频（${formatBytes(ttsCache.bytes)}），清理后下次点击重新生成。`
+                  : '本地暂无已缓存的朗读音频。'}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="eg-btn"
+              disabled={ttsCacheBusy || !ttsCache || !ttsCache.files}
+              onClick={clearTtsCache}
+            >
+              {ttsCacheBusy ? '清理中…' : '清空缓存'}
+            </button>
+          </div>
         </div>
       </div>
     </div>

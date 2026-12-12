@@ -3,8 +3,10 @@ import { api } from '#client/core/api.js'
 import { useIsoLayoutEffect } from '#client/core/hooks.js'
 import { isEditableElement } from '#client/core/text.js'
 import { shallowEqual, store, useSharedSelector } from '#client/core/store.js'
+import { playTts, stopTts } from '#client/core/tts.js'
 import { popElement } from '#client/components/motion.js'
 import { focusWordInput } from './wordFocus.js'
+import { playWordAnswer, wordListenTarget } from './wordSpeech.js'
 import { shortBankName } from './wordSrsFormat.js'
 
 const PHONETIC_NEXT = {
@@ -27,18 +29,30 @@ const cachedWord = {
 let lastConsumedWordReqTick = 0
 
 export function useWordPractice({ open = true, bankRev = 0 } = {}) {
-  const { wordModeRequest, statsWordSrs, statsWordBankName, firstLetterHint, phoneticMode, wordBankRev } =
-    useSharedSelector(
-      (s) => ({
-        wordModeRequest: s.wordModeRequest,
-        statsWordSrs: s.stats && s.stats.wordSrs,
-        statsWordBankName: s.stats && s.stats.wordBank && s.stats.wordBank.name,
-        firstLetterHint: Boolean(s.settings && s.settings.wordFirstLetterHint),
-        phoneticMode: (s.settings && s.settings.phoneticMode) || 'ipa',
-        wordBankRev: s.wordBankRev || 0,
-      }),
-      shallowEqual,
-    )
+  const {
+    wordModeRequest,
+    statsWordSrs,
+    statsWordBankName,
+    firstLetterHint,
+    phoneticMode,
+    wordBankRev,
+    ttsEnabled,
+    ttsAutoWord,
+    ttsWordContent,
+  } = useSharedSelector(
+    (s) => ({
+      wordModeRequest: s.wordModeRequest,
+      statsWordSrs: s.stats && s.stats.wordSrs,
+      statsWordBankName: s.stats && s.stats.wordBank && s.stats.wordBank.name,
+      firstLetterHint: Boolean(s.settings && s.settings.wordFirstLetterHint),
+      phoneticMode: (s.settings && s.settings.phoneticMode) || 'ipa',
+      wordBankRev: s.wordBankRev || 0,
+      ttsEnabled: !(s.settings && s.settings.ttsEnabled === false),
+      ttsAutoWord: (s.settings && s.settings.ttsAutoWord) || 'after',
+      ttsWordContent: s.settings.ttsWordContent || 'word',
+    }),
+    shallowEqual,
+  )
   const effectiveBankRev = bankRev || wordBankRev
   const [item, setItem] = useState(() => cachedWord.item)
   const [cells, setCells] = useState(() => cachedWord.cells)
@@ -53,6 +67,20 @@ export function useWordPractice({ open = true, bankRev = 0 } = {}) {
   const reqGenRef = useRef(0)
   const abortRef = useRef(null)
   const revealedEverRef = useRef(cachedWord.revealedEver)
+  const lastAutoBeforeIdRef = useRef(cachedWord.item?.id || '')
+  const speechRound = useRef(0)
+  const cancelSpeech = useCallback(() => {
+    speechRound.current += 1
+    stopTts()
+  }, [])
+  // 切页和收起时，面板负责停音；已发出的判题请求即使迟到也不得重启播放。
+  useIsoLayoutEffect(() => () => { speechRound.current += 1 }, [open])
+  const speakAnswer = useCallback((id, result, revealed, round) => {
+    const current = () => store.open && round === speechRound.current
+    if (!current()) return
+    stopTts()
+    void playWordAnswer(id, result, revealed, store.settings, playTts, current)
+  }, [])
   const modeRef = useRef(mode)
   modeRef.current = mode
   const cellsRef = useRef(cells)
@@ -75,6 +103,8 @@ export function useWordPractice({ open = true, bankRev = 0 } = {}) {
   }, [item, cells, res, revealed, mode, srsStats])
 
   const load = useCallback(async (requestedMode) => {
+    // 在取下一题之前同步停播，不等网络往返。
+    cancelSpeech()
     const gen = ++reqGenRef.current
     if (abortRef.current) abortRef.current.abort()
     const ac = new AbortController()
@@ -115,7 +145,7 @@ export function useWordPractice({ open = true, bankRev = 0 } = {}) {
         setBusy(false)
       }
     }
-  }, [])
+  }, [cancelSpeech])
 
   useEffect(() => {
     const req = wordModeRequest
@@ -170,13 +200,16 @@ export function useWordPractice({ open = true, bankRev = 0 } = {}) {
 
   const retry = useCallback(() => {
     if (!item || busy) return
+    cancelSpeech()
     setRes(null)
     setError('')
     setRevealed(false)
     setCells(new Array(Math.max(0, item.letters || 0)).fill(''))
-  }, [item, busy])
+  }, [item, busy, cancelSpeech])
 
   const activeItemId = item && !item.done ? item.id : ''
+  const disclosed = res && (res.correct || revealed) ? res : null
+  const listenTarget = wordListenTarget(activeItemId, disclosed, ttsWordContent)
   const answered = Boolean(res)
   const cellCount = cells.length
 
@@ -204,6 +237,27 @@ export function useWordPractice({ open = true, bankRev = 0 } = {}) {
       if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf)
     }
   }, [open, activeItemId, answered, busy, cellCount])
+
+  // 只对真正的新题触发听写，缓存恢复或重新评分都不补播。
+  useEffect(() => {
+    if (!open || !ttsEnabled || ttsAutoWord !== 'before') return
+    if (!activeItemId || answered || busy || abortRef.current) return
+    if (lastAutoBeforeIdRef.current === activeItemId) return
+    lastAutoBeforeIdRef.current = activeItemId
+    playTts({ ...wordListenTarget(activeItemId, null, ttsWordContent), toggle: false })
+  }, [open, ttsEnabled, ttsAutoWord, ttsWordContent, activeItemId, answered, busy])
+
+  useEffect(() => {
+    if (!open || !ttsEnabled || !activeItemId || busy) return undefined
+    const onSpeakShortcut = (e) => {
+      if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || !e.altKey) return
+      if (e.code !== 'KeyS' || e.repeat || abortRef.current) return
+      e.preventDefault()
+      playTts(wordListenTarget(activeItemId, disclosed, ttsWordContent))
+    }
+    window.addEventListener('keydown', onSpeakShortcut)
+    return () => window.removeEventListener('keydown', onSpeakShortcut)
+  }, [open, ttsEnabled, activeItemId, busy, disclosed, ttsWordContent])
 
   // After answering: on correct spelling, Enter advances and 1/2/3 adjust FSRS rating;
   // on miss/reveal, Enter triggers "再试一次" so learners can immediately re-spell.
@@ -243,6 +297,8 @@ export function useWordPractice({ open = true, bankRev = 0 } = {}) {
     if (!item || item.done || busy || rateBusy || res) return
     if (cells.some((c) => !c)) return
     const gen = reqGenRef.current
+    cancelSpeech()
+    const round = speechRound.current
     setBusy(true)
     setRateBusy(false)
     setError('')
@@ -258,7 +314,10 @@ export function useWordPractice({ open = true, bankRev = 0 } = {}) {
       })
       if (gen !== reqGenRef.current) return
       setRes(r)
-      if (r.correct) store.celebrate()
+      if (r.correct && store.open && round === speechRound.current) {
+        store.celebrate()
+        speakAnswer(item.id, r, false, round)
+      }
       if (r.srsStats) setSrsStats(r.srsStats)
       if (r.summary) store.setStats(r.summary)
       else if (r.srsStats) store.setWordSrs(r.srsStats)
@@ -268,10 +327,11 @@ export function useWordPractice({ open = true, bankRev = 0 } = {}) {
     } finally {
       if (gen === reqGenRef.current) setBusy(false)
     }
-  }, [item, cells, busy, rateBusy, res])
+  }, [item, cells, busy, rateBusy, res, cancelSpeech, speakAnswer])
 
   const markMastered = useCallback(async () => {
     if (!item || item.done || busy || rateBusy) return
+    cancelSpeech()
     const gen = ++reqGenRef.current
     setBusy(true)
     setRateBusy(false)
@@ -292,11 +352,13 @@ export function useWordPractice({ open = true, bankRev = 0 } = {}) {
       setError(e.message || '操作失败')
       setBusy(false)
     }
-  }, [item, res, busy, rateBusy, load])
+  }, [item, res, busy, rateBusy, load, cancelSpeech])
 
   const revealAnswer = useCallback(async () => {
     if (!item || item.done || busy || rateBusy || res) return
     const gen = reqGenRef.current
+    cancelSpeech()
+    const round = speechRound.current
     setBusy(true)
     setRateBusy(false)
     setError('')
@@ -315,6 +377,7 @@ export function useWordPractice({ open = true, bankRev = 0 } = {}) {
       setRevealed(true)
       setCells(new Array(Math.max(0, item.letters || 0)).fill(''))
       setRes(r)
+      speakAnswer(item.id, r, true, round)
       if (r.srsStats) setSrsStats(r.srsStats)
       if (r.summary) store.setStats(r.summary)
       else if (r.srsStats) store.setWordSrs(r.srsStats)
@@ -324,14 +387,16 @@ export function useWordPractice({ open = true, bankRev = 0 } = {}) {
     } finally {
       if (gen === reqGenRef.current) setBusy(false)
     }
-  }, [item, busy, rateBusy, res])
+  }, [item, busy, rateBusy, res, cancelSpeech, speakAnswer])
 
   const toggleReveal = useCallback(() => {
-    setRevealed((v) => {
-      if (!v) revealedEverRef.current = true
-      return !v
-    })
-  }, [])
+    if (revealed) cancelSpeech()
+    else if (!revealedEverRef.current) {
+      revealedEverRef.current = true
+      speakAnswer(item.id, res, true, speechRound.current)
+    }
+    setRevealed(!revealed)
+  }, [revealed, item, res, cancelSpeech, speakAnswer])
 
   const setCell = (i, v) => {
     const ch = String(v || '').replace(/[^a-zA-Z]/g, '').slice(-1)
@@ -410,6 +475,8 @@ export function useWordPractice({ open = true, bankRev = 0 } = {}) {
     refs,
     liveStats,
     firstLetterHint,
+    listenTarget,
+    listenSentence: ttsWordContent === 'sentence' && (!disclosed || Boolean(disclosed.example?.trim())),
     phoneticMode,
     dueCount,
     learningCount,

@@ -14,6 +14,7 @@ const BACKEND_FEATURE_ALLOWLIST = {
   report: new Set(['settings', 'word']),
   settings: new Set(),
   summary: new Set(['activity', 'coach', 'settings', 'word']),
+  tts: new Set(['settings', 'word']),
   weekly: new Set(['activity', 'coach', 'settings', 'word']),
   word: new Set(['activity', 'settings']),
 }

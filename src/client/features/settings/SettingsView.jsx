@@ -22,6 +22,9 @@ export function SettingsView({ onTopicChange, onPhraseConfigChange, onReportConf
     reasoningEfforts,
     phoneticModes,
     liveCoachModes,
+    ttsAccents,
+    ttsRates,
+    ttsAutoModes,
     customTopics,
     activeId,
     activeLevel,
@@ -29,6 +32,9 @@ export function SettingsView({ onTopicChange, onPhraseConfigChange, onReportConf
     activeReasoningEffort,
     activePhoneticMode,
     activeLiveCoachMode,
+    activeTtsAccent,
+    activeTtsRate,
+    activeTtsAutoWord,
     activeBankId,
     builtinBanks,
     customBanks,
@@ -45,6 +51,9 @@ export function SettingsView({ onTopicChange, onPhraseConfigChange, onReportConf
     chooseReasoningEffort,
     choosePhoneticMode,
     chooseLiveCoachMode,
+    chooseTtsAccent,
+    chooseTtsRate,
+    chooseTtsAutoWord,
     addCustom,
     removeCustom,
     setRetries,
@@ -95,6 +104,12 @@ export function SettingsView({ onTopicChange, onPhraseConfigChange, onReportConf
         activePhoneticMode={activePhoneticMode}
         liveCoachModes={liveCoachModes}
         activeLiveCoachMode={activeLiveCoachMode}
+        ttsAccents={ttsAccents}
+        activeTtsAccent={activeTtsAccent}
+        ttsRates={ttsRates}
+        activeTtsRate={activeTtsRate}
+        ttsAutoModes={ttsAutoModes}
+        activeTtsAutoWord={activeTtsAutoWord}
         weekly={weekly}
         weeklyBusy={weeklyBusy}
         onToggleWeekly={toggleWeeklyReport}
@@ -104,6 +119,9 @@ export function SettingsView({ onTopicChange, onPhraseConfigChange, onReportConf
         onChooseReasoningEffort={chooseReasoningEffort}
         onChoosePhoneticMode={choosePhoneticMode}
         onChooseLiveCoachMode={chooseLiveCoachMode}
+        onChooseTtsAccent={chooseTtsAccent}
+        onChooseTtsRate={chooseTtsRate}
+        onChooseTtsAutoWord={chooseTtsAutoWord}
       />
       <SettingsWordBankSection
         activeBankId={activeBankId}

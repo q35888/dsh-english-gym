@@ -8,6 +8,7 @@ import coachCss from '#client/styles/coach.css'
 import settingsCss from '#client/styles/settings.css'
 import dashboardCss from '#client/styles/dashboard.css'
 import weeklyCss from '#client/styles/weekly.css'
+import ttsCss from '#client/styles/tts.css'
 import reducedMotionCss from '#client/styles/reduced-motion.css'
 
 export const STYLE_ID = 'eg-dock-style'
@@ -22,6 +23,7 @@ export const CSS = [
   settingsCss,
   dashboardCss,
   weeklyCss,
+  ttsCss,
   reducedMotionCss,
 ].join('\n')
 

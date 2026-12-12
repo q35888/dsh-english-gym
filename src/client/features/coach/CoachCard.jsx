@@ -1,5 +1,8 @@
 import React, { useState } from 'react'
 import { useCopyFeedback } from '#client/core/clipboard.js'
+import { useSharedSelector } from '#client/core/store.js'
+import { playTts, useTtsState } from '#client/core/tts.js'
+import { SpeakButton, SpeakIcon } from '#client/components/SpeakButton.jsx'
 
 /** Render `**word**` stress markers as bold React elements without raw HTML. */
 export function renderStressedEnglish(text) {
@@ -49,9 +52,12 @@ function scoreTone(score) {
 export function CoachCard({ entry, busy, onDelete }) {
   const { copied, copy } = useCopyFeedback(1500)
   const [expanded, setExpanded] = useState(false)
+  const ttsEnabled = useSharedSelector((s) => !(s.settings && s.settings.ttsEnabled === false))
+  const ttsState = useTtsState()
 
   const isZh2En = entry.mode === 'zh2en'
   const plainSpoken = stripStress(entry.spokenEn)
+  const plainCasual = stripStress(entry.casualEn)
   const highlights = Array.isArray(entry.highlights) ? entry.highlights : []
   const orig = String(entry.originalText || '')
   const isLongOrig = orig.length > 86
@@ -112,14 +118,45 @@ export function CoachCard({ entry, busy, onDelete }) {
           <div className="eg-coach-en-box">
             <div className="eg-coach-box-lbl">
               <span>地道口语</span>
-              <span className="eg-coach-rhythm-hint">加粗为句内重读词</span>
+              <div className="eg-coach-box-right">
+                <span className="eg-coach-rhythm-hint">加粗为句内重读词</span>
+                {plainSpoken ? (
+                  <div className="eg-coach-box-btns">
+                    <SpeakButton
+                      speakKey={'coach-en-' + entry.id}
+                      text={plainSpoken}
+                      variant="pill"
+                      label="朗读"
+                      playingLabel="停止"
+                      title="播放地道口语"
+                    />
+                    <SpeakButton
+                      speakKey={'coach-slow-' + entry.id}
+                      text={plainSpoken}
+                      rate="slow"
+                      variant="pill"
+                      label="慢速"
+                      playingLabel="停止"
+                      title="0.8× 慢速跟读重音与节奏"
+                    />
+                  </div>
+                ) : null}
+              </div>
             </div>
             <div className="eg-coach-en">{renderStressedEnglish(entry.spokenEn)}</div>
           </div>
 
           {entry.casualEn ? (
             <div className="eg-coach-casual">
-              <span className="eg-coach-lbl">更随口</span>
+              <div className="eg-coach-casual-head">
+                <span className="eg-coach-lbl">更随口</span>
+                <SpeakButton
+                  speakKey={'coach-casual-' + entry.id}
+                  text={plainCasual}
+                  variant="mini"
+                  title="朗读更随口表达"
+                />
+              </div>
               <span className="eg-coach-casual-txt">{renderStressedEnglish(entry.casualEn)}</span>
             </div>
           ) : null}
@@ -151,11 +188,34 @@ export function CoachCard({ entry, busy, onDelete }) {
           <div className="eg-coach-en-box">
             <div className="eg-coach-box-lbl">
               <span>地道口语</span>
-              {entry.score >= 92 ? (
-                <span className="eg-coach-nat-tag">表达很自然</span>
-              ) : (
-                <span className="eg-coach-rhythm-hint">加粗为重读词</span>
-              )}
+              <div className="eg-coach-box-right">
+                {entry.score >= 92 ? (
+                  <span className="eg-coach-nat-tag">表达很自然</span>
+                ) : (
+                  <span className="eg-coach-rhythm-hint">加粗为重读词</span>
+                )}
+                {plainSpoken ? (
+                  <div className="eg-coach-box-btns">
+                    <SpeakButton
+                      speakKey={'coach-en-' + entry.id}
+                      text={plainSpoken}
+                      variant="pill"
+                      label="朗读"
+                      playingLabel="停止"
+                      title="播放地道口语"
+                    />
+                    <SpeakButton
+                      speakKey={'coach-slow-' + entry.id}
+                      text={plainSpoken}
+                      rate="slow"
+                      variant="pill"
+                      label="慢速"
+                      playingLabel="停止"
+                      title="0.8× 慢速跟读重音与节奏"
+                    />
+                  </div>
+                ) : null}
+              </div>
             </div>
             <div className="eg-coach-en">{renderStressedEnglish(entry.spokenEn)}</div>
           </div>
@@ -171,12 +231,40 @@ export function CoachCard({ entry, busy, onDelete }) {
 
       {highlights.length ? (
         <div className="eg-coach-hl">
-          {highlights.map((item, idx) => (
-            <span className="eg-hl-chip" key={idx}>
-              <span className="en">{item.en}</span>
-              <span className="zh">{item.zh}</span>
-            </span>
-          ))}
+          {highlights.map((item, idx) => {
+            const hlKey = `coach-hl-${entry.id}-${idx}`
+            const isPlaying = ttsEnabled && ttsState.activeKey === hlKey && ttsState.status === 'playing'
+            return (
+              <span
+                className={'eg-hl-chip' + (ttsEnabled && item.en ? ' is-speakable' : '') + (isPlaying ? ' is-playing' : '')}
+                key={idx}
+                role={ttsEnabled && item.en ? 'button' : undefined}
+                tabIndex={ttsEnabled && item.en ? 0 : undefined}
+                title={ttsEnabled && item.en ? '点击朗读：' + item.en : undefined}
+                onClick={
+                  ttsEnabled && item.en
+                    ? () => playTts({ key: hlKey, text: item.en })
+                    : undefined
+                }
+                onKeyDown={
+                  ttsEnabled && item.en
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          playTts({ key: hlKey, text: item.en })
+                        }
+                      }
+                    : undefined
+                }
+              >
+                {ttsEnabled && item.en ? (
+                  <SpeakIcon status={isPlaying ? 'playing' : 'idle'} size={11} />
+                ) : null}
+                <span className="en">{item.en}</span>
+                <span className="zh">{item.zh}</span>
+              </span>
+            )
+          })}
         </div>
       ) : null}
     </article>

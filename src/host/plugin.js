@@ -4,6 +4,7 @@ import { createPhraseService } from '#features/phrase/phraseService.js'
 import { createReportService } from '#features/report/reportService.js'
 import { createSettingsService } from '#features/settings/settingsService.js'
 import { buildSummary, summarize } from '#features/summary/summaryService.js'
+import { createTtsService } from '#features/tts/ttsService.js'
 import { createWeeklyService } from '#features/weekly/weeklyService.js'
 import { createWordService } from '#features/word/wordService.js'
 import { createRouter } from './router.js'
@@ -11,6 +12,7 @@ import { createCoachRoutes } from './routes/coachRoutes.js'
 import { createCoreRoutes } from './routes/coreRoutes.js'
 import { createPhraseRoutes } from './routes/phraseRoutes.js'
 import { createReportRoutes } from './routes/reportRoutes.js'
+import { createTtsRoutes } from './routes/ttsRoutes.js'
 import { createWeeklyRoutes } from './routes/weeklyRoutes.js'
 import { createWordRoutes } from './routes/wordRoutes.js'
 import { createSseHub } from './sseHub.js'
@@ -42,6 +44,7 @@ export function createEnglishGym(ctx, rawConfig) {
   const word = createWordService({ ctx, conf, dir, getReasoningEffort })
   const report = createReportService({ ctx, conf, dir, getTopic, getReportLevel, getReasoningEffort })
   const weekly = createWeeklyService({ ctx, conf, dir, getReasoningEffort })
+  const tts = createTtsService({ dir, getSettings: () => settings.get().settings })
   const coach = createCoachService({
     ctx,
     conf,
@@ -70,6 +73,7 @@ export function createEnglishGym(ctx, rawConfig) {
       ...createReportRoutes({ report }),
       ...createCoachRoutes({ coach, sseHub: coachSseHub }),
       ...createWeeklyRoutes({ weekly, sseHub: weeklySseHub }),
+      ...createTtsRoutes({ tts }),
     ],
   })
 

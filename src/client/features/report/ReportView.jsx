@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '#client/core/api.js'
+import { stopTts } from '#client/core/tts.js'
 import { bounceButton } from '#client/components/motion.js'
+import { SpeakButton } from '#client/components/SpeakButton.jsx'
 import { groupSegmentsBySentence, segmentReportParagraphs } from './reportHighlight.js'
 import { useReportWordPopover } from './useReportWordPopover.js'
 import { ReportWordPopover } from './ReportWordPopover.jsx'
@@ -26,6 +28,7 @@ export function ReportView({ report, loading, enriching, enrichError, error, onR
 
   useEffect(() => {
     reportGenRef.current += 1
+    stopTts()
     setReveal({})
     setExplains({})
   }, [reportKey])
@@ -196,15 +199,27 @@ export function ReportView({ report, loading, enriching, enrichError, error, onR
         ) : (
           <span />
         )}
-        <button
-          type="button"
-          className="eg-rrefresh"
-          onClick={onRefresh}
-          disabled={loading}
-          title="重新生成一篇今日文章"
-        >
-          {loading ? '生成中…' : '↻ 换一篇'}
-        </button>
+        <div className="eg-rmeta-actions">
+          {paragraphs.length ? (
+            <SpeakButton
+              speakKey={'report-full-' + reportKey}
+              items={report.title ? [report.title, ...paragraphs] : paragraphs}
+              variant="pill"
+              label="听全文"
+              playingLabel="停止朗读"
+              title="按段落连续朗读今日文章"
+            />
+          ) : null}
+          <button
+            type="button"
+            className="eg-rrefresh"
+            onClick={onRefresh}
+            disabled={loading}
+            title="重新生成一篇今日文章"
+          >
+            {loading ? '生成中…' : '↻ 换一篇'}
+          </button>
+        </div>
       </div>
       {report.fallback ? (
         <div className="eg-rnotice">

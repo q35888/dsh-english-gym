@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { buildRespellingDisplay } from '#shared/respelling.js'
+import { useSharedSelector } from '#client/core/store.js'
+import { playTts, useTtsState } from '#client/core/tts.js'
+import { SpeakIcon } from '#client/components/SpeakButton.jsx'
 import { WordRespellingGuide } from './WordRespellingGuide.jsx'
 
 const MODE_META = {
@@ -22,8 +25,49 @@ function RespellingSyllables({ syllables }) {
   )
 }
 
+function PhoneticChip({ word, accent = '', speakKey, ttsEnabled, ttsState, tag, tagClassName = '', children }) {
+  const canSpeak = Boolean(ttsEnabled && word)
+  if (!canSpeak) {
+    return (
+      <span className="eg-phonetic">
+        {tag ? <span className={'eg-phonetic-tag' + (tagClassName ? ' ' + tagClassName : '')}>{tag}</span> : null}
+        {children}
+      </span>
+    )
+  }
+
+  const isActive = ttsState.activeKey === speakKey
+  const status = isActive ? ttsState.status : 'idle'
+  const isPlaying = status === 'playing'
+  const isLoading = status === 'loading'
+  const accentLabel = accent === 'uk' ? '英音' : accent === 'us' ? '美音' : '发音'
+
+  const handleClick = (e) => {
+    e.stopPropagation()
+    if (e && e.detail > 0 && e.currentTarget) e.currentTarget.blur()
+    playTts({ key: speakKey, text: word, accent })
+  }
+
+  return (
+    <button
+      type="button"
+      className={'eg-phonetic-btn' + (isPlaying ? ' is-playing' : '') + (isLoading ? ' is-loading' : '')}
+      title={isPlaying ? '停止朗读' : '点击播放' + accentLabel}
+      aria-label={isPlaying ? '停止朗读' : isLoading ? '取消朗读' : '播放' + accentLabel}
+      aria-pressed={isPlaying ? 'true' : 'false'}
+      onClick={handleClick}
+    >
+      {tag ? <span className={'eg-phonetic-tag' + (tagClassName ? ' ' + tagClassName : '')}>{tag}</span> : null}
+      {children}
+      {isLoading ? <span className="eg-spin eg-spk-spin" aria-hidden="true" /> : <SpeakIcon status={status} size={12} />}
+    </button>
+  )
+}
+
 export function WordPhoneticRow({ uk, us, phonetic, word, phoneticMode = 'ipa', onCyclePhoneticMode }) {
   const mode = phoneticMode || 'ipa'
+  const ttsEnabled = useSharedSelector((s) => !(s.settings && s.settings.ttsEnabled === false))
+  const ttsState = useTtsState()
   const [guideOpen, setGuideOpen] = useState(false)
   const wrapRef = useRef(null)
 
@@ -95,30 +139,50 @@ export function WordPhoneticRow({ uk, us, phonetic, word, phoneticMode = 'ipa', 
     </span>
   ) : null
 
+  const wordKey = String(word || '').trim().toLowerCase()
+
   return (
     <div className="eg-phonetics-wrap" ref={wrapRef}>
       {showIpa ? (
         uk || us ? (
           <div className="eg-phonetics" aria-label="英美音标">
             {uk ? (
-              <span className="eg-phonetic">
-                <span className="eg-phonetic-tag">英</span>
+              <PhoneticChip
+                word={word}
+                accent="uk"
+                speakKey={'ph-uk-' + wordKey}
+                ttsEnabled={ttsEnabled}
+                ttsState={ttsState}
+                tag="英"
+              >
                 <span className="eg-phonetic-ipa">{'/' + uk + '/'}</span>
-              </span>
+              </PhoneticChip>
             ) : null}
             {us ? (
-              <span className="eg-phonetic">
-                <span className="eg-phonetic-tag">美</span>
+              <PhoneticChip
+                word={word}
+                accent="us"
+                speakKey={'ph-us-' + wordKey}
+                ttsEnabled={ttsEnabled}
+                ttsState={ttsState}
+                tag="美"
+              >
                 <span className="eg-phonetic-ipa">{'/' + us + '/'}</span>
-              </span>
+              </PhoneticChip>
             ) : null}
             {tools}
           </div>
         ) : (
           <div className="eg-phonetics" aria-label="音标">
-            <span className="eg-phonetic">
+            <PhoneticChip
+              word={word}
+              accent=""
+              speakKey={'ph-def-' + wordKey}
+              ttsEnabled={ttsEnabled}
+              ttsState={ttsState}
+            >
               <span className="eg-phonetic-ipa">{'/' + phonetic + '/'}</span>
-            </span>
+            </PhoneticChip>
             {tools}
           </div>
         )
@@ -128,20 +192,39 @@ export function WordPhoneticRow({ uk, us, phonetic, word, phoneticMode = 'ipa', 
         <div className="eg-phonetics eg-respell-row" aria-label="通俗拼读">
           {respelling.kind === 'dual' ? (
             <>
-              <span className="eg-phonetic">
-                <span className="eg-phonetic-tag">英</span>
+              <PhoneticChip
+                word={word}
+                accent="uk"
+                speakKey={'rs-uk-' + wordKey}
+                ttsEnabled={ttsEnabled}
+                ttsState={ttsState}
+                tag="英"
+              >
                 <RespellingSyllables syllables={respelling.uk.syllables} />
-              </span>
-              <span className="eg-phonetic">
-                <span className="eg-phonetic-tag">美</span>
+              </PhoneticChip>
+              <PhoneticChip
+                word={word}
+                accent="us"
+                speakKey={'rs-us-' + wordKey}
+                ttsEnabled={ttsEnabled}
+                ttsState={ttsState}
+                tag="美"
+              >
                 <RespellingSyllables syllables={respelling.us.syllables} />
-              </span>
+              </PhoneticChip>
             </>
           ) : (
-            <span className="eg-phonetic">
-              <span className="eg-phonetic-tag is-respell">{respelling.tag || '拼读'}</span>
+            <PhoneticChip
+              word={word}
+              accent={respelling.tag === '英' ? 'uk' : respelling.tag === '美' ? 'us' : ''}
+              speakKey={'rs-single-' + wordKey}
+              ttsEnabled={ttsEnabled}
+              ttsState={ttsState}
+              tag={respelling.tag || '拼读'}
+              tagClassName="is-respell"
+            >
               <RespellingSyllables syllables={respelling.syllables} />
-            </span>
+            </PhoneticChip>
           )}
           {!showIpa ? tools : null}
         </div>

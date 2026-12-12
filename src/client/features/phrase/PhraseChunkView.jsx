@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react'
 import { isEditableElement } from '#client/core/text.js'
 import { bounceButton } from '#client/components/motion.js'
+import { SpeakButton } from '#client/components/SpeakButton.jsx'
 
 const CATEGORIES = [
   { id: 'all', label: '全部' },
@@ -134,10 +135,16 @@ export function PhraseChunkView({ chunkDrill, open, active }) {
   const correctKey = result ? normOpt(result.correctAnswer) : ''
   const selectedKey = normOpt(selected)
 
+  const fullSentence = answered ? `${beforeText || ''}${blankText || ''}${afterText || ''}`.trim() : ''
+  const altSentence =
+    result && result.altExample
+      ? `${result.altExample.before || ''}${result.altExample.answer || ''}${result.altExample.after || ''}`.trim()
+      : ''
+
   return (
     <div className="eg-chunk">
       {controls}
-      <div className="eg-chunk-stage" key={card.id || card.chunkKey || 'chunk-stage'}>
+      <div className="eg-chunk-stage" key={card.id || card.chunkKey || 'chunk-stage'} inert={busy && answered ? true : undefined}>
         <div className="eg-cap eg-cap-row">
           <span className={'eg-chunk-pill ' + (card.status === 'review' ? 'is-review' : 'is-new')}>{statusLabel}</span>
           {card.categoryLabel ? <span className="eg-chunk-pill">{card.categoryLabel}</span> : null}
@@ -146,17 +153,28 @@ export function PhraseChunkView({ chunkDrill, open, active }) {
           </span>
         </div>
 
-        <div className="eg-chunk-sentence">
-          <span>{beforeText}</span>
-          <span
-            className={
-              'eg-chunk-blank' +
-              (result ? (result.ok ? ' is-ok' : ' is-bad') : ' is-empty')
-            }
-          >
-            {blankText}
-          </span>
-          <span>{afterText}</span>
+        <div className="eg-chunk-sentence-row">
+          <div className="eg-chunk-sentence">
+            <span>{beforeText}</span>
+            <span
+              className={
+                'eg-chunk-blank' +
+                (result ? (result.ok ? ' is-ok' : ' is-bad') : ' is-empty')
+              }
+            >
+              {blankText}
+            </span>
+            <span>{afterText}</span>
+          </div>
+          {fullSentence ? (
+            <SpeakButton
+              speakKey={'chunk-sent-' + (card.id || card.chunkKey)}
+              text={fullSentence}
+              variant="icon"
+              title="朗读完整例句"
+              ariaLabel="朗读完整例句"
+            />
+          ) : null}
         </div>
 
         <div className="eg-chunk-zh-line">{zhText}</div>
@@ -197,6 +215,12 @@ export function PhraseChunkView({ chunkDrill, open, active }) {
               <div className="eg-chunk-card-head">
                 <div className="eg-chunk-card-title">
                   <span className="en">{result.chunk.en}</span>
+                  <SpeakButton
+                    speakKey={'chunk-term-' + (card.chunkKey || result.chunk.en)}
+                    text={result.chunk.en}
+                    variant="mini"
+                    title="朗读该语块"
+                  />
                   <span className="zh">{result.chunk.zh}</span>
                 </div>
                 {result.nextReviewText ? (
@@ -217,6 +241,14 @@ export function PhraseChunkView({ chunkDrill, open, active }) {
                 <div className="eg-chunk-alt">
                   <div className="eg-chunk-alt-head">
                     <span className="b">换个场景</span>
+                    {altSentence ? (
+                      <SpeakButton
+                        speakKey={'chunk-alt-' + (card.id || card.chunkKey)}
+                        text={altSentence}
+                        variant="mini"
+                        title="朗读场景例句"
+                      />
+                    ) : null}
                   </div>
                   <div className="eg-chunk-alt-en">
                     <span>{result.altExample.before}</span>

@@ -51,6 +51,28 @@ export const LIVE_COACH_MODES = [
   { id: 'en2zh', label: '仅英译中', desc: '英文评分', detail: '仅在发送英文指令（含语音输入）时，后台评分、改写并回译中文核对' },
 ]
 
+export const TTS_ACCENTS = [
+  { id: 'us', label: '美音', desc: '推荐', detail: '美式英语神经网络发音（Jenny），职场沟通与日常听力最常见' },
+  { id: 'uk', label: '英音', desc: '英伦', detail: '英式英语神经网络发音（Sonia），适合雅思备考或偏爱英伦腔' },
+]
+
+export const TTS_RATES = [
+  { id: 'slow', label: '0.8×', desc: '跟读', detail: '放慢语速、清晰咬字，适合模仿重读与连读节奏' },
+  { id: 'normal', label: '1.0×', desc: '标准', detail: '自然母语语速，兼顾听辨效率与真实语感（推荐）' },
+  { id: 'fast', label: '1.15×', desc: '进阶', detail: '偏快语速，强化会议对话与外刊听力反应' },
+]
+
+export const TTS_AUTO_MODES = [
+  { id: 'off', label: '手动', detail: '点喇叭或按 Alt+S 跟读。' },
+  { id: 'after', label: '答后跟读', detail: '拼对或首次展开答案时跟读。' },
+  { id: 'before', label: '出题听写', detail: '新题出现时播放，听完再拼写。' },
+]
+
+export const TTS_WORD_CONTENT = [
+  { id: 'word', label: '只读单词' },
+  { id: 'sentence', label: '读整句' },
+]
+
 export const MAX_BANK_RETRIES = 5
 
 export const DEFAULT_SETTINGS = {
@@ -68,6 +90,12 @@ export const DEFAULT_SETTINGS = {
   liveCoachMode: 'both',
   weeklyReport: false,
   wordFirstLetterHint: false,
+  ttsEnabled: true,
+  ttsAccent: 'us',
+  ttsRate: 'normal',
+  ttsAutoWord: 'after',
+  ttsWordContent: 'word',
+  ttsOnCorrect: true,
 }
 
 export const CLEANUP_RANGES = [

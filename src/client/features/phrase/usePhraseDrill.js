@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, apiStream } from '#client/core/api.js'
 import { store } from '#client/core/store.js'
+import { stopTts } from '#client/core/tts.js'
 
 export function usePhraseDrill({ open, active }) {
   const [card, setCard] = useState(null)
@@ -25,6 +26,7 @@ export function usePhraseDrill({ open, active }) {
   }, [])
 
   const loadNext = useCallback(async () => {
+    stopTts()
     const gen = ++genRef.current
     if (abortRef.current) abortRef.current.abort()
     const ac = new AbortController()
@@ -170,6 +172,7 @@ export function usePhraseDrill({ open, active }) {
 
   const retry = useCallback(() => {
     if (!card || busy || streaming) return
+    stopTts()
     setFeedback(null)
     setError('')
     setRetryFocusTick((n) => n + 1)

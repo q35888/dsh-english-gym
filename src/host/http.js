@@ -65,6 +65,20 @@ export function sendJson(res, status, obj) {
   res.end(body)
 }
 
+export function sendBinary(res, status, buffer, contentType = 'application/octet-stream', extraHeaders = null) {
+  const payload = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer || '')
+  res.statusCode = status
+  res.setHeader('content-type', contentType)
+  res.setHeader('content-length', String(payload.length))
+  res.setHeader('cache-control', 'private, max-age=86400')
+  if (extraHeaders && typeof extraHeaders === 'object') {
+    for (const [k, v] of Object.entries(extraHeaders)) {
+      if (v !== undefined && v !== null) res.setHeader(k, String(v))
+    }
+  }
+  res.end(payload)
+}
+
 export function sendServiceResult(res, result, extraOnSuccess = null) {
   if (!result || !result.ok) {
     return sendJson(res, (result && result.status) || 400, (result && result.body) || { error: 'request failed' })

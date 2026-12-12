@@ -1,7 +1,8 @@
 import React, { useCallback, useRef, useState } from 'react'
-import { useScrollFade } from '#client/core/hooks.js'
+import { useIsoLayoutEffect, useScrollFade } from '#client/core/hooks.js'
 import { formatMeaning, formatPos } from '#client/core/text.js'
 import { bounceButton } from '#client/components/motion.js'
+import { SpeakButton } from '#client/components/SpeakButton.jsx'
 import { WordExampleBlock } from './WordExampleBlock.jsx'
 import { memoryLabel, memoryTooltip } from './wordSrsFormat.js'
 import { useWordPractice } from './useWordPractice.js'
@@ -23,6 +24,8 @@ export function WordView({ open = true, bankRev = 0 } = {}) {
     refs,
     liveStats,
     firstLetterHint,
+    listenTarget,
+    listenSentence,
     phoneticMode,
     cyclePhoneticMode,
     dueCount,
@@ -58,6 +61,30 @@ export function WordView({ open = true, bankRev = 0 } = {}) {
       onSwitchMode={switchMode}
     />
   )
+
+  const showAnswer = Boolean(res && (res.correct || revealed))
+  useIsoLayoutEffect(() => {
+    const main = mainRef.current
+    if (!main) return
+    // 只滚动题卡。拼写时露出输入格，揭晓后优先露出完整例句和播放按钮。
+    const target = showAnswer
+      ? main.querySelector('.eg-eg.done') || main.querySelector('.eg-phonetics-wrap')
+      : main.querySelector(answered ? '.eg-word-miss' : '.eg-letters')
+    if (!target) return
+    const reveal = () => {
+      const box = main.getBoundingClientRect()
+      const row = target.getBoundingClientRect()
+      const offset = Math.min(row.bottom - box.bottom + 18, row.top - box.top - 16)
+      main.scrollTop = Math.max(0, main.scrollTop + offset)
+    }
+    reveal()
+    // 填空和答案的折叠动画会改变位置；只在这次过渡结束时重新对齐。
+    const sync = (e) => {
+      if (e.propertyName === 'grid-template-rows' && e.target.matches('.eg-word-pre-eg, .eg-word-reveal, .eg-word-miss-wrap')) reveal()
+    }
+    main.addEventListener('transitionend', sync)
+    return () => main.removeEventListener('transitionend', sync)
+  }, [item?.id, answered, showAnswer])
 
   if (!item) {
     return (
@@ -200,7 +227,7 @@ export function WordView({ open = true, bankRev = 0 } = {}) {
           (mainFade.bottom ? ' has-fade-bottom' : '')
         }
       >
-        <div className="eg-word-stage" key={item.id}>
+        <div className="eg-word-stage" key={item.id} inert={busy && answered ? true : undefined}>
           <div className="eg-word-meta">
             {item.pos ? (
               <span className="eg-pos-text" title="词性提示">
@@ -230,6 +257,16 @@ export function WordView({ open = true, bankRev = 0 } = {}) {
                 </span>
               ) : null}
             </span>
+            <SpeakButton
+              className="eg-word-listen"
+              speakKey={listenTarget.key}
+              wordId={busy ? '' : listenTarget.wordId}
+              content={listenTarget.content}
+              text={busy ? '' : listenTarget.text}
+              variant="icon"
+              title={listenSentence ? '听整句（Alt+S）' : '听单词（Alt+S）'}
+              ariaLabel={listenSentence ? '朗读当前例句' : '朗读当前单词'}
+            />
           </div>
           <div className={meaningClass}>{cleanMeaning}</div>
           {item.example ? (
@@ -252,6 +289,7 @@ export function WordView({ open = true, bankRev = 0 } = {}) {
           />
           {error ? <div className="eg-err">{error}</div> : null}
           <WordFeedback
+            itemId={item.id}
             res={res}
             revealed={revealed}
             busy={busy}

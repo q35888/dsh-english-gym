@@ -7,6 +7,9 @@ import {
   PHONETIC_MODES,
   REASONING_EFFORTS,
   REPORT_LEVELS,
+  TTS_ACCENTS,
+  TTS_AUTO_MODES,
+  TTS_RATES,
 } from '#shared/constants.js'
 import { readSettings, writeSettings } from './settingsRepo.js'
 
@@ -14,6 +17,9 @@ export {
   PHONETIC_MODES,
   REASONING_EFFORTS,
   REPORT_LEVELS,
+  TTS_ACCENTS,
+  TTS_AUTO_MODES,
+  TTS_RATES,
 }
 
 export function normalizeReportLevel(value, fallback = 'B1') {
@@ -57,6 +63,30 @@ export function normalizeLiveCoachMode(value, fallback = 'both') {
   const fb = String(fallback || '').trim().toLowerCase()
   if (LIVE_COACH_MODES.some((item) => item.id === fb)) return fb
   return 'both'
+}
+
+export function normalizeTtsAccent(value, fallback = 'us') {
+  const id = String(value || '').trim().toLowerCase()
+  if (TTS_ACCENTS.some((item) => item.id === id)) return id
+  const fb = String(fallback || '').trim().toLowerCase()
+  if (TTS_ACCENTS.some((item) => item.id === fb)) return fb
+  return 'us'
+}
+
+export function normalizeTtsRate(value, fallback = 'normal') {
+  const id = String(value || '').trim().toLowerCase()
+  if (TTS_RATES.some((item) => item.id === id)) return id
+  const fb = String(fallback || '').trim().toLowerCase()
+  if (TTS_RATES.some((item) => item.id === fb)) return fb
+  return 'normal'
+}
+
+export function normalizeTtsAutoWord(value, fallback = 'after') {
+  const id = String(value || '').trim().toLowerCase()
+  if (TTS_AUTO_MODES.some((item) => item.id === id)) return id
+  const fb = String(fallback || '').trim().toLowerCase()
+  if (TTS_AUTO_MODES.some((item) => item.id === fb)) return fb
+  return 'after'
 }
 
 export function normalizeBankRetries(value) {
@@ -118,6 +148,13 @@ export function normalizeSettings(raw, fallbackLevel) {
     liveCoachMode: normalizeLiveCoachMode(source.liveCoachMode, DEFAULT_SETTINGS.liveCoachMode),
     weeklyReport: source.weeklyReport === true,
     wordFirstLetterHint: source.wordFirstLetterHint === true,
+    ttsEnabled: source.ttsEnabled !== false,
+    ttsAccent: normalizeTtsAccent(source.ttsAccent, DEFAULT_SETTINGS.ttsAccent),
+    ttsRate: normalizeTtsRate(source.ttsRate, DEFAULT_SETTINGS.ttsRate),
+    ttsAutoWord: normalizeTtsAutoWord(source.ttsAutoWord, DEFAULT_SETTINGS.ttsAutoWord),
+    ttsWordContent: source.ttsWordContent === 'sentence' ? 'sentence' : DEFAULT_SETTINGS.ttsWordContent,
+    // 旧版明确关闭了自动朗读时，升级后不主动发声。
+    ttsOnCorrect: typeof source.ttsOnCorrect === 'boolean' ? source.ttsOnCorrect : source.ttsAutoWord !== 'off',
   }
 }
 
@@ -149,6 +186,9 @@ export function createSettingsService({ dir, conf }) {
       reasoningEfforts: REASONING_EFFORTS,
       phoneticModes: PHONETIC_MODES,
       liveCoachModes: LIVE_COACH_MODES,
+      ttsAccents: TTS_ACCENTS,
+      ttsRates: TTS_RATES,
+      ttsAutoModes: TTS_AUTO_MODES,
     }
   }
 
@@ -179,6 +219,12 @@ export function createSettingsService({ dir, conf }) {
     }
     if (typeof body.weeklyReport === 'boolean') next.weeklyReport = body.weeklyReport
     if (typeof body.wordFirstLetterHint === 'boolean') next.wordFirstLetterHint = body.wordFirstLetterHint
+    if (typeof body.ttsEnabled === 'boolean') next.ttsEnabled = body.ttsEnabled
+    if (body.ttsAccent !== undefined) next.ttsAccent = normalizeTtsAccent(body.ttsAccent, next.ttsAccent)
+    if (body.ttsRate !== undefined) next.ttsRate = normalizeTtsRate(body.ttsRate, next.ttsRate)
+    if (body.ttsAutoWord !== undefined) next.ttsAutoWord = normalizeTtsAutoWord(body.ttsAutoWord, next.ttsAutoWord)
+    if (body.ttsWordContent === 'word' || body.ttsWordContent === 'sentence') next.ttsWordContent = body.ttsWordContent
+    if (typeof body.ttsOnCorrect === 'boolean') next.ttsOnCorrect = body.ttsOnCorrect
     if (Array.isArray(body.customTopics)) next.customTopics = normalizeCustomTopics(body.customTopics)
     if (typeof body.topicId === 'string' && body.topicId) {
       const known = listDirections(next).some((item) => item.id === body.topicId)

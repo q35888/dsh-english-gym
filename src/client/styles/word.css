@@ -48,9 +48,17 @@
   font-weight: 500;
 }
 .eg-letters.answered .eg-letter { cursor: default; }
+/* 小到容不下固定头尾时，整张题卡滚动，不让输入和答案消失。 */
+.eg-panel:has(.eg-word) { container: eg-board / size; }
+@container eg-board (max-height: 330px) {
+  .eg-body:has(> .eg-view > .eg-word) { padding: 8px 12px; }
+  .eg-view:has(> .eg-word) { padding-bottom: 0; }
+  .eg-view > .eg-word { overflow-y: auto; scrollbar-width: thin; scrollbar-gutter: stable; padding-inline-end: 6px; }
+  .eg-word .eg-word-main { min-height: 96px; }
+}
 /* word training: centred column */
 .eg-word {
-  container-type: inline-size;
+  container-type: size;
   width: 100%; max-width: 640px; margin-left: auto; margin-right: auto;
   height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: stretch; text-align: center;
 }
@@ -115,8 +123,31 @@
 .eg-word-foot .eg-btn { padding: 0 12px; }
 .eg-word-foot .eg-kbd { margin-left: 2px; }
 .eg-word-pre-eg { width: 100%; }
-@container (max-width: 340px) {
+/* 在原始小窗里给输入格、音标和例句留空间，避免回车提示独占一行。 */
+@container (max-width: 368px) {
   .eg-word-foot .eg-kbd { display: none; }
+}
+@container (max-width: 340px) {
+  .eg-word-foot { gap: 5px; }
+  .eg-word-foot .eg-btn { min-width: 0; padding-inline: 8px; }
+  .eg-fsrs-rate .eg-fsrs-key { display: none; }
+  .eg-fsrs-rate .eg-fsrs-btn { padding-inline: 4px; }
+}
+@container (max-height: 396px) {
+  .eg-srs-bar .eg-srs-hint { display: none; }
+  .eg-word .eg-letters { margin-top: 10px; }
+  .eg-word-main { padding-block: 6px 10px; }
+  .eg-word:has(.eg-fb.ok .eg-respell-row) .eg-srs-meta { display: none; }
+  .eg-word .eg-letters.is-ok .eg-letter { height: 36px; }
+  .eg-word .eg-fb.ok { margin-top: 7px; }
+  .eg-word .eg-fb.ok :is(.eg-fsrs-rate, .eg-phonetics-wrap, .eg-eg.done) { margin-top: 6px; }
+  .eg-word .eg-eg.done { padding-block: 7px; }
+}
+@container (max-height: 286px) {
+  .eg-srs-bar .eg-srs-meta { display: none; }
+  .eg-word .eg-srs-bar { margin-bottom: 0; padding-block: 0 4px; }
+  .eg-word .eg-word-foot { margin-top: 0; padding-top: 4px; }
+  .eg-word-foot .eg-btn { height: 30px; padding-inline: 5px; font-size: 12px; }
 }
 .eg-word .eg-fb-ref {
   margin-top: 8px; padding: 0; background: transparent; font-family: var(--eg-en); font-size: 24px; font-weight: 600; text-align: center;

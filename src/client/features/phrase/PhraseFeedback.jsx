@@ -3,8 +3,11 @@ import { api } from '#client/core/api.js'
 import { useCopyFeedback } from '#client/core/clipboard.js'
 import { useScrollFade } from '#client/core/hooks.js'
 import { isEditableElement, normalizeEnglish, splitByTerms } from '#client/core/text.js'
+import { useSharedSelector } from '#client/core/store.js'
+import { playTts, useTtsState } from '#client/core/tts.js'
 import { bounceButton, clamp, useCountUp } from '#client/components/motion.js'
 import { ScoreRing } from '#client/components/ScoreRing.jsx'
+import { SpeakButton, SpeakIcon } from '#client/components/SpeakButton.jsx'
 import { phraseVerdict } from './phraseVerdict.js'
 
 function hasAnalysisContent(data) {
@@ -29,6 +32,8 @@ export function PhraseFeedback({
   onNext,
 }) {
   const { copied, copy, reset: resetCopy } = useCopyFeedback(1600)
+  const ttsEnabled = useSharedSelector((s) => !(s.settings && s.settings.ttsEnabled === false))
+  const ttsState = useTtsState()
   const explainAbortRef = useRef(null)
   const bodyRef = useRef(null)
   const initialAnalysis = feedback && feedback.analysis ? feedback.analysis : null
@@ -208,14 +213,24 @@ export function PhraseFeedback({
               ) : null}
             </div>
             {reference ? (
-              <button
-                type="button"
-                className={'eg-copybtn' + (copied ? ' copied' : '')}
-                onClick={handleCopy}
-                title="复制参考译文"
-              >
-                {copied ? '已复制 ✓' : '复制'}
-              </button>
+              <div className="eg-fb-head-actions">
+                <SpeakButton
+                  speakKey={'phrase-ref-' + reference.slice(0, 36)}
+                  text={reference}
+                  variant="pill"
+                  label="朗读"
+                  playingLabel="停止"
+                  title="朗读参考译文"
+                />
+                <button
+                  type="button"
+                  className={'eg-copybtn' + (copied ? ' copied' : '')}
+                  onClick={handleCopy}
+                  title="复制参考译文"
+                >
+                  {copied ? '已复制 ✓' : '复制'}
+                </button>
+              </div>
             ) : null}
           </div>
           <div className="eg-fb-ref-text">
@@ -234,6 +249,14 @@ export function PhraseFeedback({
           <div className="eg-fb-corr">
             <div className="eg-fb-boxhead">
               <span className="lbl">贴近你思路的改写</span>
+              <SpeakButton
+                speakKey={'phrase-corr-' + corrected.slice(0, 36)}
+                text={corrected}
+                variant="pill"
+                label="朗读"
+                playingLabel="停止"
+                title="朗读改写句"
+              />
             </div>
             <div className="eg-fb-corr-text">{corrected}</div>
           </div>
@@ -339,12 +362,36 @@ export function PhraseFeedback({
           <div className="eg-fb-hl">
             <div className="eg-fb-hl-lbl">核心表达</div>
             <div className="eg-fb-hl-list">
-              {highlights.map((item, i) => (
-                <span className="eg-hl-chip" key={i}>
-                  <span className="en">{item.en}</span>
-                  <span className="zh">{item.zh}</span>
-                </span>
-              ))}
+              {highlights.map((item, i) => {
+                const hlKey = `phrase-hl-${i}-${String(item.en || '').slice(0, 24)}`
+                const isPlaying = ttsEnabled && ttsState.activeKey === hlKey && ttsState.status === 'playing'
+                return (
+                  <span
+                    className={'eg-hl-chip' + (ttsEnabled && item.en ? ' is-speakable' : '') + (isPlaying ? ' is-playing' : '')}
+                    key={i}
+                    role={ttsEnabled && item.en ? 'button' : undefined}
+                    tabIndex={ttsEnabled && item.en ? 0 : undefined}
+                    title={ttsEnabled && item.en ? '点击朗读：' + item.en : undefined}
+                    onClick={ttsEnabled && item.en ? () => playTts({ key: hlKey, text: item.en }) : undefined}
+                    onKeyDown={
+                      ttsEnabled && item.en
+                        ? (e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault()
+                              playTts({ key: hlKey, text: item.en })
+                            }
+                          }
+                        : undefined
+                    }
+                  >
+                    {ttsEnabled && item.en ? (
+                      <SpeakIcon status={isPlaying ? 'playing' : 'idle'} size={11} />
+                    ) : null}
+                    <span className="en">{item.en}</span>
+                    <span className="zh">{item.zh}</span>
+                  </span>
+                )
+              })}
             </div>
           </div>
         ) : null}

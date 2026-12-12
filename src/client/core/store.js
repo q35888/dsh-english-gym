@@ -98,6 +98,17 @@ export const store = {
         wordFirstLetterHint: s.word.firstLetterHint,
       }
     }
+    if (s && s.tts && typeof s.tts === 'object') {
+      this.settings = {
+        ...this.settings,
+        ttsEnabled: s.tts.enabled !== false,
+        ttsAccent: s.tts.accent || this.settings.ttsAccent,
+        ttsRate: s.tts.rate || this.settings.ttsRate,
+        ttsAutoWord: s.tts.autoWord || this.settings.ttsAutoWord,
+        ttsWordContent: s.tts.wordContent || this.settings.ttsWordContent,
+        ttsOnCorrect: s.tts.onCorrect ?? this.settings.ttsOnCorrect,
+      }
+    }
     if (s && s.coach && typeof s.coach === 'object') {
       this.settings = {
         ...this.settings,
