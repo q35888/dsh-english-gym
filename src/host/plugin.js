@@ -36,6 +36,7 @@ export function createEnglishGym(ctx, rawConfig) {
   const conf = { ...DEFAULTS, ...(rawConfig || {}) }
   const dir = resolveDataDir(conf)
   const settings = createSettingsService({ dir, conf })
+  conf.getLearningModel = settings.getLearningModel
   const getTopic = () => settings.getTopic()
   const getReportLevel = () => settings.getReportLevel()
   const getReasoningEffort = () => settings.getReasoningEffort()

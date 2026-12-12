@@ -982,6 +982,32 @@ var settings_default = `/* ===== settings ===== */
 .eg-effort-list {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px;
 }
+.eg-model-modes {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 10px;
+}
+.eg-model-fields { display: grid; gap: 9px; margin-top: 12px; }
+.eg-model-field {
+  position: relative; display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 8px; align-items: center; min-width: 0;
+}
+.eg-model-field::after {
+  content: ''; position: absolute; right: 13px; bottom: 15px; width: 6px; height: 6px; pointer-events: none;
+  border: solid var(--eg-ink-2); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+.eg-model-field select {
+  appearance: none; box-sizing: border-box; width: 100%; min-width: 0; height: 34px;
+  padding: 0 30px 0 10px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--eg-line-2); background: var(--eg-bg); color: var(--eg-ink);
+  font: 500 var(--eg-fs-sm)/1.4 var(--eg-font); text-overflow: ellipsis;
+}
+.eg-model-field select:hover:enabled { border-color: var(--eg-accent); }
+.eg-model-field select:disabled { cursor: default; color: var(--eg-ink-2); background: var(--eg-bg-2); }
+.eg-model-field select:focus-visible, .eg-model-status button:focus-visible { outline: 2px solid var(--eg-accent); outline-offset: 2px; }
+.eg-model-status:not(:empty) { margin-top: 8px; color: var(--eg-ink-2); font-size: var(--eg-fs-xs); overflow-wrap: anywhere; }
+.eg-model-status button { border: 0; background: none; padding: 3px 8px; cursor: pointer; font: inherit; color: var(--eg-accent-ink); }
+@container (max-width: 279px) {
+  .eg-model-field { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .eg-model-modes .eg-effort-btn { padding-inline: 3px; }
+}
 .eg-phonetic-mode-list {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 10px;
 }
@@ -2424,7 +2450,7 @@ function EnglishGymPill(props) {
 }
 
 // src/client/shell/EnglishGymBoard.jsx
-var import_react57 = __toESM(require("react"), 1);
+var import_react58 = __toESM(require("react"), 1);
 
 // src/client/core/hooks.js
 var import_react7 = __toESM(require("react"), 1);
@@ -8326,7 +8352,7 @@ function DashboardView({ open = true, active = true }) {
 }
 
 // src/client/features/settings/SettingsView.jsx
-var import_react56 = __toESM(require("react"), 1);
+var import_react57 = __toESM(require("react"), 1);
 
 // src/client/features/settings/SettingsWordBankImport.jsx
 var import_react46 = __toESM(require("react"), 1);
@@ -8954,7 +8980,7 @@ function useSettings({ onTopicChange, onPhraseConfigChange, onReportConfigChange
 }
 
 // src/client/features/settings/SettingsPracticeSection.jsx
-var import_react51 = __toESM(require("react"), 1);
+var import_react52 = __toESM(require("react"), 1);
 
 // src/client/components/SegmentedChoice.jsx
 var import_react49 = __toESM(require("react"), 1);
@@ -9030,6 +9056,120 @@ function SwitchRow({
   )), children);
 }
 
+// src/client/features/settings/SettingsLearningModel.jsx
+var import_react51 = __toESM(require("react"), 1);
+var MODES2 = [
+  { id: "system", label: "跟随系统" },
+  { id: "custom", label: "独立模型" }
+];
+function useCatalog(path, key, revision) {
+  const [result, setResult] = (0, import_react51.useState)(null);
+  (0, import_react51.useEffect)(() => {
+    if (!path) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    api(path, { signal }).then(
+      (data) => {
+        if (!signal.aborted) setResult({ path, revision, items: data[key] || [] });
+      },
+      (error) => {
+        if (!signal.aborted) setResult({ path, revision, items: [], error: error.message });
+      }
+    );
+    return () => controller.abort();
+  }, [path, key, revision]);
+  if (path && result?.path === path && result.revision === revision) return result;
+  return { items: [], loading: Boolean(path) };
+}
+function ModelSelect({ label, value, list, disabled, placeholder, onChange }) {
+  const selected = list.items.find((item) => item.id === value);
+  return /* @__PURE__ */ import_react51.default.createElement("label", { className: "eg-model-field" }, /* @__PURE__ */ import_react51.default.createElement("span", { className: "eg-sub-title" }, label), /* @__PURE__ */ import_react51.default.createElement(
+    "select",
+    {
+      "aria-label": label,
+      value,
+      title: selected?.name || value || placeholder,
+      disabled: disabled || !list.items.length,
+      onChange: (event) => onChange(event.target.value)
+    },
+    /* @__PURE__ */ import_react51.default.createElement("option", { value: "", disabled: true }, list.loading ? "加载中…" : placeholder),
+    value && !selected ? /* @__PURE__ */ import_react51.default.createElement("option", { value, disabled: true }, value) : null,
+    list.items.map(({ id, name }) => /* @__PURE__ */ import_react51.default.createElement("option", { key: id, value: id }, name))
+  ));
+}
+function SettingsLearningModel({ value, onSave }) {
+  const [draft, setDraft] = (0, import_react51.useState)(null);
+  const [saving, setSaving] = (0, import_react51.useState)(false);
+  const [failed, setFailed] = (0, import_react51.useState)(false);
+  const [revision, setRevision] = (0, import_react51.useState)(0);
+  const custom = Boolean(value || draft);
+  const provider = draft?.provider ?? value?.provider ?? "";
+  const model = draft?.model ?? (provider === value?.provider ? value.model : "");
+  const providers = useCatalog(custom ? "/models" : "", "providers", revision);
+  const known = providers.items.some((item) => item.id === provider);
+  const models = useCatalog(known ? "/models?provider=" + encodeURIComponent(provider) : "", "models", revision);
+  async function apply2(next) {
+    setFailed(false);
+    setSaving(true);
+    setDraft(next);
+    const ok = await onSave({ learningModel: next }, false);
+    setFailed(!ok);
+    setDraft(null);
+    setSaving(false);
+  }
+  function changeMode(mode) {
+    setFailed(false);
+    if (mode === "system") {
+      if (value) return apply2(null);
+      setDraft(null);
+    } else if (!custom) {
+      setRevision((n) => n + 1);
+      setDraft({ provider: "" });
+    }
+  }
+  let issue = providers.error || models.error;
+  if (custom && !issue && !providers.loading && !models.loading) {
+    if (!providers.items.length) issue = "暂无可用供应商";
+    else if (provider && !known) issue = "原供应商不可用，请重新选择";
+    else if (provider && !models.items.length) issue = "该供应商暂无文本模型";
+    else if (model && !models.items.some((item) => item.id === model)) issue = "原模型不可用，请重新选择";
+  }
+  return /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-setting-row eg-learning-model", role: "group", "aria-label": "学习模型" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-setting-title" }, "学习模型"), /* @__PURE__ */ import_react51.default.createElement(
+    SegmentedChoice,
+    {
+      className: "eg-model-modes",
+      items: MODES2,
+      value: custom ? "custom" : "system",
+      disabled: saving,
+      showDetail: false,
+      onSelect: changeMode
+    }
+  ), custom ? /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-model-fields" }, /* @__PURE__ */ import_react51.default.createElement(
+    ModelSelect,
+    {
+      label: "供应商",
+      value: provider,
+      list: providers,
+      disabled: saving,
+      placeholder: "选择供应商",
+      onChange: (id) => {
+        setFailed(false);
+        setDraft({ provider: id });
+      }
+    }
+  ), /* @__PURE__ */ import_react51.default.createElement(
+    ModelSelect,
+    {
+      label: "模型",
+      value: model,
+      list: models,
+      disabled: saving,
+      placeholder: "选择模型",
+      onChange: (id) => apply2({ provider, model: id })
+    }
+  )) : null, /* @__PURE__ */ import_react51.default.createElement("div", { role: "status", className: "eg-model-status" }, saving ? "保存中…" : failed ? "保存失败，已恢复原设置" : issue ? /* @__PURE__ */ import_react51.default.createElement(import_react51.default.Fragment, null, issue, /* @__PURE__ */ import_react51.default.createElement("button", { type: "button", onClick: () => setRevision((n) => n + 1) }, "刷新")) : custom && !model ? value ? "当前仍用 " + value.model : "选定模型前仍跟随系统" : null));
+}
+
 // src/client/features/settings/SettingsPracticeSection.jsx
 function SettingsPracticeSection({
   settings,
@@ -9062,7 +9202,7 @@ function SettingsPracticeSection({
   const selectableEfforts = effortOptions.filter((item) => item.id !== "off");
   const currentEffort = activeReasoningEffort || "off";
   const thinkingOn = currentEffort !== "off";
-  const lastEnabledRef = (0, import_react51.useRef)("low");
+  const lastEnabledRef = (0, import_react52.useRef)("low");
   const phoneticOptions = Array.isArray(phoneticModes) ? phoneticModes : [];
   const currentPhoneticMode = activePhoneticMode || "ipa";
   const coachOptions = Array.isArray(liveCoachModes) ? liveCoachModes : [];
@@ -9081,13 +9221,13 @@ function SettingsPracticeSection({
   const weeklyOn = Boolean(weekly ? weekly.enabled : settings && settings.weeklyReport);
   const weeklySchedLabel = formatScheduleLabel(weekly);
   const weeklyDshStatus = formatDshStatusLabel(weekly && weekly.dshStatus);
-  (0, import_react51.useEffect)(() => {
+  (0, import_react52.useEffect)(() => {
     if (currentEffort && currentEffort !== "off") {
       lastEnabledRef.current = currentEffort;
     }
   }, [currentEffort]);
   const activeEffortObj = selectableEfforts.find((item) => item.id === currentEffort) || selectableEfforts[0] || null;
-  return /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-setting-section" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-section-head" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-section-label" }, "练习偏好")), /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-setting-card" }, /* @__PURE__ */ import_react51.default.createElement(
+  return /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-section" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-section-head" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-section-label" }, "练习偏好")), /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-card" }, /* @__PURE__ */ import_react52.default.createElement(
     SwitchRow,
     {
       title: "庆祝效果",
@@ -9096,7 +9236,7 @@ function SettingsPracticeSection({
       checked: Boolean(settings.confetti),
       onToggle: () => onSave({ confetti: !settings.confetti }, false)
     }
-  ), /* @__PURE__ */ import_react51.default.createElement(
+  ), /* @__PURE__ */ import_react52.default.createElement(
     SwitchRow,
     {
       title: "单词首字母提醒",
@@ -9104,7 +9244,7 @@ function SettingsPracticeSection({
       checked: Boolean(settings.wordFirstLetterHint),
       onToggle: () => onSave({ wordFirstLetterHint: !settings.wordFirstLetterHint }, false)
     }
-  ), /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-setting-row" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-setting-info" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-setting-title" }, "发音标注"), /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-setting-desc" }, "控制单词拼写反馈中的读音展示方式（静音工作场景推荐开启通俗拼读）。")), /* @__PURE__ */ import_react51.default.createElement(
+  ), /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-row" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-info" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-title" }, "发音标注"), /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-desc" }, "控制单词拼写反馈中的读音展示方式（静音工作场景推荐开启通俗拼读）。")), /* @__PURE__ */ import_react52.default.createElement(
     SegmentedChoice,
     {
       className: "eg-phonetic-mode-list",
@@ -9115,7 +9255,7 @@ function SettingsPracticeSection({
     },
     (shown) => {
       const previewMode = shown && shown.id || currentPhoneticMode;
-      return /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-phonetic-preview", "aria-label": "发音标注示例" }, /* @__PURE__ */ import_react51.default.createElement("span", { className: "eg-phonetic-preview-word" }, "accommodate"), previewMode === "ipa" || previewMode === "both" ? /* @__PURE__ */ import_react51.default.createElement("span", { className: "eg-phonetic-preview-ipa" }, "/əˈkɑməˌdeɪt/") : null, previewMode === "respelling" || previewMode === "both" ? /* @__PURE__ */ import_react51.default.createElement("span", { className: "eg-phonetic-preview-respell" }, "e-", /* @__PURE__ */ import_react51.default.createElement("strong", null, "KA"), "-me-deit") : null, /* @__PURE__ */ import_react51.default.createElement(
+      return /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-phonetic-preview", "aria-label": "发音标注示例" }, /* @__PURE__ */ import_react52.default.createElement("span", { className: "eg-phonetic-preview-word" }, "accommodate"), previewMode === "ipa" || previewMode === "both" ? /* @__PURE__ */ import_react52.default.createElement("span", { className: "eg-phonetic-preview-ipa" }, "/əˈkɑməˌdeɪt/") : null, previewMode === "respelling" || previewMode === "both" ? /* @__PURE__ */ import_react52.default.createElement("span", { className: "eg-phonetic-preview-respell" }, "e-", /* @__PURE__ */ import_react52.default.createElement("strong", null, "KA"), "-me-deit") : null, /* @__PURE__ */ import_react52.default.createElement(
         SpeakButton,
         {
           speakKey: "preview-accommodate-" + currentTtsAccent + "-" + currentTtsRate,
@@ -9127,7 +9267,7 @@ function SettingsPracticeSection({
         }
       ));
     }
-  )), /* @__PURE__ */ import_react51.default.createElement(
+  )), /* @__PURE__ */ import_react52.default.createElement(
     SwitchRow,
     {
       title: "语音朗读",
@@ -9139,7 +9279,7 @@ function SettingsPracticeSection({
         onSave({ ttsEnabled: !ttsOn }, false);
       }
     },
-    /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-collapse" + (ttsOn ? " open" : ""), "aria-hidden": ttsOn ? "false" : "true" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-collapse-inner" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-setting-sub is-stack" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-tts-sub-block" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-effort-head" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-sub-title" }, "默认口音"), /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-fb-head-actions" }, /* @__PURE__ */ import_react51.default.createElement(
+    /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-collapse" + (ttsOn ? " open" : ""), "aria-hidden": ttsOn ? "false" : "true" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-collapse-inner" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-sub is-stack" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-tts-sub-block" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-effort-head" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-sub-title" }, "默认口音"), /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-fb-head-actions" }, /* @__PURE__ */ import_react52.default.createElement(
       SpeakButton,
       {
         speakKey: "sample-" + currentTtsAccent + "-" + currentTtsRate,
@@ -9152,7 +9292,7 @@ function SettingsPracticeSection({
         tabIndex: ttsOn ? void 0 : -1,
         title: "按当前口音与语速试听示范句"
       }
-    ))), /* @__PURE__ */ import_react51.default.createElement(
+    ))), /* @__PURE__ */ import_react52.default.createElement(
       SegmentedChoice,
       {
         className: "eg-phonetic-mode-list",
@@ -9162,7 +9302,7 @@ function SettingsPracticeSection({
         showDetail: false,
         onSelect: onChooseTtsAccent
       }
-    )), /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-tts-sub-block" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-effort-head" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-sub-title" }, "朗读语速")), /* @__PURE__ */ import_react51.default.createElement(
+    )), /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-tts-sub-block" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-effort-head" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-sub-title" }, "朗读语速")), /* @__PURE__ */ import_react52.default.createElement(
       SegmentedChoice,
       {
         className: "eg-phonetic-mode-list",
@@ -9172,7 +9312,7 @@ function SettingsPracticeSection({
         showDetail: false,
         onSelect: onChooseTtsRate
       }
-    )), /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-tts-sub-block" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-sub-title" }, "单词跟读"), /* @__PURE__ */ import_react51.default.createElement(
+    )), /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-tts-sub-block" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-sub-title" }, "单词跟读"), /* @__PURE__ */ import_react52.default.createElement(
       SegmentedChoice,
       {
         className: "eg-phonetic-mode-list",
@@ -9182,7 +9322,7 @@ function SettingsPracticeSection({
         showDetail: false,
         onSelect: onChooseTtsAutoWord
       }
-    ), /* @__PURE__ */ import_react51.default.createElement(
+    ), /* @__PURE__ */ import_react52.default.createElement(
       SegmentedChoice,
       {
         className: "eg-phonetic-mode-list eg-word-content",
@@ -9191,7 +9331,7 @@ function SettingsPracticeSection({
         tabIndex: ttsOn ? void 0 : -1,
         onSelect: (value) => value !== wordContent && onSave({ ttsWordContent: value }, false)
       }
-    )), /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-tts-sub-block" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-setting-head" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-sub-title" }, "答对时朗读例句"), /* @__PURE__ */ import_react51.default.createElement(
+    )), /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-tts-sub-block" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-head" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-sub-title" }, "答对时朗读例句"), /* @__PURE__ */ import_react52.default.createElement(
       "button",
       {
         type: "button",
@@ -9202,16 +9342,16 @@ function SettingsPracticeSection({
         tabIndex: ttsOn ? void 0 : -1,
         onClick: () => onSave({ ttsOnCorrect: !onCorrect }, false)
       }
-    )), currentTtsAutoWord === "after" && (onCorrect || wordContent === "sentence") ? /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-setting-desc" }, wordContent === "word" ? "先读例句，再读单词。" : onCorrect ? "与答后跟读合并，例句只读一次。" : "答后跟读仍会读整句。") : null))))
-  ), /* @__PURE__ */ import_react51.default.createElement(
+    )), currentTtsAutoWord === "after" && (onCorrect || wordContent === "sentence") ? /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-desc" }, wordContent === "word" ? "先读例句，再读单词。" : onCorrect ? "与答后跟读合并，例句只读一次。" : "答后跟读仍会读整句。") : null))))
+  ), /* @__PURE__ */ import_react52.default.createElement(SettingsLearningModel, { value: settings.learningModel, onSave }), /* @__PURE__ */ import_react52.default.createElement(
     SwitchRow,
     {
       title: "深度思考",
-      desc: "关闭后将跳过思考过程以大幅加快文章生成、出题与讲解速度；开启后可按需调节模型思考强度（仅对支持思考的模型生效）。",
+      desc: "关闭可加快出题与讲解。不支持关闭的模型会尝试最低思考强度。",
       checked: thinkingOn,
       onToggle: () => onChooseReasoningEffort(thinkingOn ? "off" : lastEnabledRef.current || "low")
     },
-    /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-collapse" + (thinkingOn ? " open" : ""), "aria-hidden": thinkingOn ? "false" : "true" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-collapse-inner" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-setting-sub is-stack" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-effort-head" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-sub-title" }, "思考强度"), activeEffortObj ? /* @__PURE__ */ import_react51.default.createElement("span", { className: "eg-effort-badge" }, activeEffortObj.label + (activeEffortObj.desc ? " · " + activeEffortObj.desc : "")) : null), /* @__PURE__ */ import_react51.default.createElement(
+    /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-collapse" + (thinkingOn ? " open" : ""), "aria-hidden": thinkingOn ? "false" : "true" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-collapse-inner" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-sub is-stack" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-effort-head" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-sub-title" }, "思考强度"), activeEffortObj ? /* @__PURE__ */ import_react52.default.createElement("span", { className: "eg-effort-badge" }, activeEffortObj.label + (activeEffortObj.desc ? " · " + activeEffortObj.desc : "")) : null), /* @__PURE__ */ import_react52.default.createElement(
       SegmentedChoice,
       {
         className: "eg-effort-list",
@@ -9221,7 +9361,7 @@ function SettingsPracticeSection({
         onSelect: onChooseReasoningEffort
       }
     ))))
-  ), /* @__PURE__ */ import_react51.default.createElement(
+  ), /* @__PURE__ */ import_react52.default.createElement(
     SwitchRow,
     {
       title: "口语实战伴随",
@@ -9229,7 +9369,7 @@ function SettingsPracticeSection({
       checked: liveCoachOn,
       onToggle: () => onSave({ liveCoach: !liveCoachOn }, false)
     },
-    /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-collapse" + (liveCoachOn ? " open" : ""), "aria-hidden": liveCoachOn ? "false" : "true" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-collapse-inner" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-setting-sub is-stack" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-effort-head" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-sub-title" }, "监听方向"), activeCoachObj ? /* @__PURE__ */ import_react51.default.createElement("span", { className: "eg-effort-badge" }, activeCoachObj.label + (activeCoachObj.desc ? " · " + activeCoachObj.desc : "")) : null), /* @__PURE__ */ import_react51.default.createElement(
+    /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-collapse" + (liveCoachOn ? " open" : ""), "aria-hidden": liveCoachOn ? "false" : "true" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-collapse-inner" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-sub is-stack" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-effort-head" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-sub-title" }, "监听方向"), activeCoachObj ? /* @__PURE__ */ import_react52.default.createElement("span", { className: "eg-effort-badge" }, activeCoachObj.label + (activeCoachObj.desc ? " · " + activeCoachObj.desc : "")) : null), /* @__PURE__ */ import_react52.default.createElement(
       SegmentedChoice,
       {
         className: "eg-phonetic-mode-list",
@@ -9239,7 +9379,7 @@ function SettingsPracticeSection({
         onSelect: onChooseLiveCoachMode
       }
     ))))
-  ), /* @__PURE__ */ import_react51.default.createElement(
+  ), /* @__PURE__ */ import_react52.default.createElement(
     SwitchRow,
     {
       title: "学习周报订阅",
@@ -9248,7 +9388,7 @@ function SettingsPracticeSection({
       disabled: weeklyBusy,
       onToggle: () => onToggleWeekly && onToggleWeekly()
     },
-    /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-collapse" + (weeklyOn ? " open" : ""), "aria-hidden": weeklyOn ? "false" : "true" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-collapse-inner" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-setting-sub" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-setting-info" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-sub-title" }, weeklyDshStatus + " · " + weeklySchedLabel), /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-setting-desc" }, "可在 DSH「定时任务」页面统一查看、暂停或修改推送时间；周报正文与历史归档同步保存在「看板 → 学习周报」。")), typeof onOpenWeekly === "function" ? /* @__PURE__ */ import_react51.default.createElement(
+    /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-collapse" + (weeklyOn ? " open" : ""), "aria-hidden": weeklyOn ? "false" : "true" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-collapse-inner" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-sub" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-info" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-sub-title" }, weeklyDshStatus + " · " + weeklySchedLabel), /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-desc" }, "可在 DSH「定时任务」页面统一查看、暂停或修改推送时间；周报正文与历史归档同步保存在「看板 → 学习周报」。")), typeof onOpenWeekly === "function" ? /* @__PURE__ */ import_react52.default.createElement(
       "button",
       {
         type: "button",
@@ -9258,7 +9398,7 @@ function SettingsPracticeSection({
       },
       "查看周报"
     ) : null)))
-  ), /* @__PURE__ */ import_react51.default.createElement(
+  ), /* @__PURE__ */ import_react52.default.createElement(
     SwitchRow,
     {
       title: "会话关联",
@@ -9266,7 +9406,7 @@ function SettingsPracticeSection({
       checked: Boolean(settings.sessionLink),
       onToggle: () => onSave({ sessionLink: !settings.sessionLink }, "phrase")
     }
-  ), /* @__PURE__ */ import_react51.default.createElement(
+  ), /* @__PURE__ */ import_react52.default.createElement(
     SwitchRow,
     {
       title: "词库关联",
@@ -9275,13 +9415,13 @@ function SettingsPracticeSection({
       checked: Boolean(settings.bankLink),
       onToggle: () => onSave({ bankLink: !settings.bankLink }, true)
     },
-    /* @__PURE__ */ import_react51.default.createElement(
+    /* @__PURE__ */ import_react52.default.createElement(
       "div",
       {
         className: "eg-collapse" + (settings.bankLink ? " open" : ""),
         "aria-hidden": settings.bankLink ? "false" : "true"
       },
-      /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-collapse-inner" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-setting-sub" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-setting-info" }, /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-sub-title" }, "重试次数"), /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-setting-desc" }, "生成的句子或文章没用到词库词时，再试几次（0–5）。")), /* @__PURE__ */ import_react51.default.createElement("div", { className: "eg-stepper" }, /* @__PURE__ */ import_react51.default.createElement(
+      /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-collapse-inner" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-sub" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-info" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-sub-title" }, "重试次数"), /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-desc" }, "生成的句子或文章没用到词库词时，再试几次（0–5）。")), /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-stepper" }, /* @__PURE__ */ import_react52.default.createElement(
         "button",
         {
           type: "button",
@@ -9292,7 +9432,7 @@ function SettingsPracticeSection({
           onClick: () => onSetRetries(settings.bankRetries - 1)
         },
         "−"
-      ), /* @__PURE__ */ import_react51.default.createElement("span", { className: "eg-stepper-value" }, String(settings.bankRetries)), /* @__PURE__ */ import_react51.default.createElement(
+      ), /* @__PURE__ */ import_react52.default.createElement("span", { className: "eg-stepper-value" }, String(settings.bankRetries)), /* @__PURE__ */ import_react52.default.createElement(
         "button",
         {
           type: "button",
@@ -9309,7 +9449,7 @@ function SettingsPracticeSection({
 }
 
 // src/client/features/settings/SettingsWordBankSection.jsx
-var import_react52 = __toESM(require("react"), 1);
+var import_react53 = __toESM(require("react"), 1);
 function SettingsWordBankSection({
   activeBankId,
   activeBankObj,
@@ -9320,7 +9460,7 @@ function SettingsWordBankSection({
   onRemoveBank,
   onStartImport
 }) {
-  return /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-section" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-section-head" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-section-label" }, "单词词库"), activeBankObj ? /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-active-badge", title: "当前词库：" + activeBankObj.name }, /* @__PURE__ */ import_react52.default.createElement("span", null, shortBankName(activeBankObj.name) + " · " + activeBankObj.count + " 词")) : null), /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-card" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-row" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-desc eg-lead" }, "选择单词训练与词库关联使用的词库；记忆进度跨词库通用。"), builtinBanks.length ? /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-bank-list" }, builtinBanks.map((b) => /* @__PURE__ */ import_react52.default.createElement(
+  return /* @__PURE__ */ import_react53.default.createElement("div", { className: "eg-setting-section" }, /* @__PURE__ */ import_react53.default.createElement("div", { className: "eg-section-head" }, /* @__PURE__ */ import_react53.default.createElement("div", { className: "eg-section-label" }, "单词词库"), activeBankObj ? /* @__PURE__ */ import_react53.default.createElement("div", { className: "eg-active-badge", title: "当前词库：" + activeBankObj.name }, /* @__PURE__ */ import_react53.default.createElement("span", null, shortBankName(activeBankObj.name) + " · " + activeBankObj.count + " 词")) : null), /* @__PURE__ */ import_react53.default.createElement("div", { className: "eg-setting-card" }, /* @__PURE__ */ import_react53.default.createElement("div", { className: "eg-setting-row" }, /* @__PURE__ */ import_react53.default.createElement("div", { className: "eg-setting-desc eg-lead" }, "选择单词训练与词库关联使用的词库；记忆进度跨词库通用。"), builtinBanks.length ? /* @__PURE__ */ import_react53.default.createElement("div", { className: "eg-bank-list" }, builtinBanks.map((b) => /* @__PURE__ */ import_react53.default.createElement(
     "button",
     {
       type: "button",
@@ -9330,9 +9470,9 @@ function SettingsWordBankSection({
       title: b.name + "（" + b.count + " 词）",
       onClick: () => onChooseBank(b.id)
     },
-    /* @__PURE__ */ import_react52.default.createElement("span", { className: "eg-bank-name" }, shortBankName(b.name)),
-    /* @__PURE__ */ import_react52.default.createElement("span", { className: "eg-bank-cnt" }, b.count + " 词")
-  ))) : null), /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-row" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-custom-head" }, /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-sub-title" }, "自定义词库"), /* @__PURE__ */ import_react52.default.createElement("button", { type: "button", className: "eg-bankbtn", onClick: onStartImport }, "+ 导入词库")), /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-setting-desc" }, "支持导入 CSV / TSV / TXT / JSON 词表，导入后自动切换，不影响内置词库。"), bankNotice ? /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-notice eg-bank-notice" }, bankNotice) : null, customBanks.length ? /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-custom-chips" }, customBanks.map((b) => /* @__PURE__ */ import_react52.default.createElement("div", { className: "eg-custom-chip" + (b.id === activeBankId ? " active" : ""), key: b.id }, /* @__PURE__ */ import_react52.default.createElement(
+    /* @__PURE__ */ import_react53.default.createElement("span", { className: "eg-bank-name" }, shortBankName(b.name)),
+    /* @__PURE__ */ import_react53.default.createElement("span", { className: "eg-bank-cnt" }, b.count + " 词")
+  ))) : null), /* @__PURE__ */ import_react53.default.createElement("div", { className: "eg-setting-row" }, /* @__PURE__ */ import_react53.default.createElement("div", { className: "eg-custom-head" }, /* @__PURE__ */ import_react53.default.createElement("div", { className: "eg-sub-title" }, "自定义词库"), /* @__PURE__ */ import_react53.default.createElement("button", { type: "button", className: "eg-bankbtn", onClick: onStartImport }, "+ 导入词库")), /* @__PURE__ */ import_react53.default.createElement("div", { className: "eg-setting-desc" }, "支持导入 CSV / TSV / TXT / JSON 词表，导入后自动切换，不影响内置词库。"), bankNotice ? /* @__PURE__ */ import_react53.default.createElement("div", { className: "eg-notice eg-bank-notice" }, bankNotice) : null, customBanks.length ? /* @__PURE__ */ import_react53.default.createElement("div", { className: "eg-custom-chips" }, customBanks.map((b) => /* @__PURE__ */ import_react53.default.createElement("div", { className: "eg-custom-chip" + (b.id === activeBankId ? " active" : ""), key: b.id }, /* @__PURE__ */ import_react53.default.createElement(
     "button",
     {
       type: "button",
@@ -9342,7 +9482,7 @@ function SettingsWordBankSection({
       onClick: () => onChooseBank(b.id)
     },
     b.name + "（" + b.count + "）"
-  ), /* @__PURE__ */ import_react52.default.createElement(
+  ), /* @__PURE__ */ import_react53.default.createElement(
     "button",
     {
       type: "button",
@@ -9356,7 +9496,7 @@ function SettingsWordBankSection({
 }
 
 // src/client/features/settings/SettingsChoiceSection.jsx
-var import_react53 = __toESM(require("react"), 1);
+var import_react54 = __toESM(require("react"), 1);
 function SettingsChoiceSection({
   title,
   badgePrefix,
@@ -9367,17 +9507,17 @@ function SettingsChoiceSection({
   fallbackActiveItem,
   onSelect
 }) {
-  const [hoverId, setHoverId] = (0, import_react53.useState)(null);
+  const [hoverId, setHoverId] = (0, import_react54.useState)(null);
   const activeItem = items.find((item) => item.id === activeId) || fallbackActiveItem;
   const shownItem = (hoverId !== null ? items.find((item) => item.id === hoverId) : null) || activeItem;
-  return /* @__PURE__ */ import_react53.default.createElement("div", { className: "eg-setting-section" }, /* @__PURE__ */ import_react53.default.createElement("div", { className: "eg-section-head" }, /* @__PURE__ */ import_react53.default.createElement("div", { className: "eg-section-label" }, title), activeItem ? /* @__PURE__ */ import_react53.default.createElement(
+  return /* @__PURE__ */ import_react54.default.createElement("div", { className: "eg-setting-section" }, /* @__PURE__ */ import_react54.default.createElement("div", { className: "eg-section-head" }, /* @__PURE__ */ import_react54.default.createElement("div", { className: "eg-section-label" }, title), activeItem ? /* @__PURE__ */ import_react54.default.createElement(
     "div",
     {
       className: "eg-active-badge",
       title: badgePrefix + "：" + activeItem.label + (activeItem.desc ? " · " + activeItem.desc : "")
     },
-    /* @__PURE__ */ import_react53.default.createElement("span", null, activeItem.label + (activeItem.desc ? " · " + activeItem.desc : ""))
-  ) : null), /* @__PURE__ */ import_react53.default.createElement("div", { className: "eg-setting-card" }, /* @__PURE__ */ import_react53.default.createElement("div", { className: "eg-setting-row" }, /* @__PURE__ */ import_react53.default.createElement("div", { className: "eg-setting-desc eg-lead" }, lead), /* @__PURE__ */ import_react53.default.createElement("div", { className: listClassName, onMouseLeave: () => setHoverId(null) }, items.map((item) => /* @__PURE__ */ import_react53.default.createElement(
+    /* @__PURE__ */ import_react54.default.createElement("span", null, activeItem.label + (activeItem.desc ? " · " + activeItem.desc : ""))
+  ) : null), /* @__PURE__ */ import_react54.default.createElement("div", { className: "eg-setting-card" }, /* @__PURE__ */ import_react54.default.createElement("div", { className: "eg-setting-row" }, /* @__PURE__ */ import_react54.default.createElement("div", { className: "eg-setting-desc eg-lead" }, lead), /* @__PURE__ */ import_react54.default.createElement("div", { className: listClassName, onMouseLeave: () => setHoverId(null) }, items.map((item) => /* @__PURE__ */ import_react54.default.createElement(
     "button",
     {
       type: "button",
@@ -9390,13 +9530,13 @@ function SettingsChoiceSection({
       onBlur: () => setHoverId((prev) => prev === item.id ? null : prev),
       onClick: () => onSelect(item.id)
     },
-    /* @__PURE__ */ import_react53.default.createElement("span", { className: "eg-level-code" }, item.label),
-    item.desc ? /* @__PURE__ */ import_react53.default.createElement("span", { className: "eg-level-desc" }, item.desc) : null
-  ))), shownItem && shownItem.detail ? /* @__PURE__ */ import_react53.default.createElement("div", { className: "eg-level-detail" }, /* @__PURE__ */ import_react53.default.createElement("strong", null, shownItem.label + (shownItem.desc ? " " + shownItem.desc : "")), /* @__PURE__ */ import_react53.default.createElement("span", null, shownItem.detail)) : null)));
+    /* @__PURE__ */ import_react54.default.createElement("span", { className: "eg-level-code" }, item.label),
+    item.desc ? /* @__PURE__ */ import_react54.default.createElement("span", { className: "eg-level-desc" }, item.desc) : null
+  ))), shownItem && shownItem.detail ? /* @__PURE__ */ import_react54.default.createElement("div", { className: "eg-level-detail" }, /* @__PURE__ */ import_react54.default.createElement("strong", null, shownItem.label + (shownItem.desc ? " " + shownItem.desc : "")), /* @__PURE__ */ import_react54.default.createElement("span", null, shownItem.detail)) : null)));
 }
 
 // src/client/features/settings/SettingsDirectionSection.jsx
-var import_react54 = __toESM(require("react"), 1);
+var import_react55 = __toESM(require("react"), 1);
 function SettingsDirectionSection({
   sessionLink,
   activeId,
@@ -9408,8 +9548,8 @@ function SettingsDirectionSection({
   onAddCustom,
   onRemoveCustom
 }) {
-  const [draft, setDraft] = (0, import_react54.useState)("");
-  const [adding, setAdding] = (0, import_react54.useState)(false);
+  const [draft, setDraft] = (0, import_react55.useState)("");
+  const [adding, setAdding] = (0, import_react55.useState)(false);
   const handleAdd = async () => {
     const label = draft.trim();
     if (!label || adding) return;
@@ -9421,7 +9561,7 @@ function SettingsDirectionSection({
       setAdding(false);
     }
   };
-  return /* @__PURE__ */ import_react54.default.createElement("div", { className: "eg-setting-section" }, /* @__PURE__ */ import_react54.default.createElement("div", { className: "eg-section-head" }, /* @__PURE__ */ import_react54.default.createElement("div", { className: "eg-section-label" }, "内容方向"), activeDirection ? /* @__PURE__ */ import_react54.default.createElement("div", { className: "eg-active-badge", title: "当前方向：" + activeDirection.label }, /* @__PURE__ */ import_react54.default.createElement("span", null, activeDirection.label)) : null), /* @__PURE__ */ import_react54.default.createElement("div", { className: "eg-setting-card" }, /* @__PURE__ */ import_react54.default.createElement("div", { className: "eg-setting-row" }, /* @__PURE__ */ import_react54.default.createElement("div", { className: "eg-setting-desc eg-lead" }, sessionLink ? "已开启会话关联，短语训练优先按当前会话出题；内容方向用于今日文章及无可用会话时兜底。" : "用于生成短语和今日文章；切换后下一题、下一篇生效。"), /* @__PURE__ */ import_react54.default.createElement("div", { className: "eg-direction-list" }, builtinDirections.map((item) => /* @__PURE__ */ import_react54.default.createElement(
+  return /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-setting-section" }, /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-section-head" }, /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-section-label" }, "内容方向"), activeDirection ? /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-active-badge", title: "当前方向：" + activeDirection.label }, /* @__PURE__ */ import_react55.default.createElement("span", null, activeDirection.label)) : null), /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-setting-card" }, /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-setting-row" }, /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-setting-desc eg-lead" }, sessionLink ? "已开启会话关联，短语训练优先按当前会话出题；内容方向用于今日文章及无可用会话时兜底。" : "用于生成短语和今日文章；切换后下一题、下一篇生效。"), /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-direction-list" }, builtinDirections.map((item) => /* @__PURE__ */ import_react55.default.createElement(
     "button",
     {
       type: "button",
@@ -9432,7 +9572,7 @@ function SettingsDirectionSection({
       onClick: () => onChooseDirection(item.id)
     },
     item.label
-  )))), /* @__PURE__ */ import_react54.default.createElement("div", { className: "eg-setting-row" }, /* @__PURE__ */ import_react54.default.createElement("div", { className: "eg-custom-head" }, /* @__PURE__ */ import_react54.default.createElement("div", { className: "eg-sub-title" }, "自定义方向"), /* @__PURE__ */ import_react54.default.createElement("span", { className: "eg-custom-count" }, customTopicsCount ? customTopicsCount + " / 40" : "最多 40 个")), /* @__PURE__ */ import_react54.default.createElement("div", { className: "eg-setting-desc" }, "添加你自己的主题，点击即可切换，与内置方向一样用于生成内容。"), customDirections.length ? /* @__PURE__ */ import_react54.default.createElement("div", { className: "eg-custom-chips" }, customDirections.map((item) => /* @__PURE__ */ import_react54.default.createElement("div", { className: "eg-custom-chip" + (item.id === activeId ? " active" : ""), key: item.id }, /* @__PURE__ */ import_react54.default.createElement(
+  )))), /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-setting-row" }, /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-custom-head" }, /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-sub-title" }, "自定义方向"), /* @__PURE__ */ import_react55.default.createElement("span", { className: "eg-custom-count" }, customTopicsCount ? customTopicsCount + " / 40" : "最多 40 个")), /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-setting-desc" }, "添加你自己的主题，点击即可切换，与内置方向一样用于生成内容。"), customDirections.length ? /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-custom-chips" }, customDirections.map((item) => /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-custom-chip" + (item.id === activeId ? " active" : ""), key: item.id }, /* @__PURE__ */ import_react55.default.createElement(
     "button",
     {
       type: "button",
@@ -9442,7 +9582,7 @@ function SettingsDirectionSection({
       onClick: () => onChooseDirection(item.id)
     },
     item.label
-  ), /* @__PURE__ */ import_react54.default.createElement(
+  ), /* @__PURE__ */ import_react55.default.createElement(
     "button",
     {
       type: "button",
@@ -9452,7 +9592,7 @@ function SettingsDirectionSection({
       onClick: () => onRemoveCustom(item.id)
     },
     "×"
-  )))) : null, /* @__PURE__ */ import_react54.default.createElement("div", { className: "eg-addrow" }, /* @__PURE__ */ import_react54.default.createElement(
+  )))) : null, /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-addrow" }, /* @__PURE__ */ import_react55.default.createElement(
     "input",
     {
       className: "eg-text",
@@ -9465,11 +9605,11 @@ function SettingsDirectionSection({
         if (e.key === "Enter") handleAdd();
       }
     }
-  ), /* @__PURE__ */ import_react54.default.createElement("button", { type: "button", className: "eg-btn primary", disabled: adding || !draft.trim(), onClick: handleAdd }, "添加")))));
+  ), /* @__PURE__ */ import_react55.default.createElement("button", { type: "button", className: "eg-btn primary", disabled: adding || !draft.trim(), onClick: handleAdd }, "添加")))));
 }
 
 // src/client/features/settings/SettingsCleanupSection.jsx
-var import_react55 = __toESM(require("react"), 1);
+var import_react56 = __toESM(require("react"), 1);
 function formatBytes(bytes) {
   const n = Number(bytes) || 0;
   if (n < 1024) return n + " B";
@@ -9477,16 +9617,16 @@ function formatBytes(bytes) {
   return (n / (1024 * 1024)).toFixed(1) + " MB";
 }
 function SettingsCleanupSection({ onDataCleared, onError }) {
-  const [cleanRange, setCleanRange] = (0, import_react55.useState)("30d");
-  const [clearMemory, setClearMemory] = (0, import_react55.useState)(false);
-  const [cleanPreview, setCleanPreview] = (0, import_react55.useState)(null);
-  const [displayPreview, setDisplayPreview] = (0, import_react55.useState)(null);
-  const [cleanBusy, setCleanBusy] = (0, import_react55.useState)(false);
-  const [cleanNotice, setCleanNotice] = (0, import_react55.useState)("");
-  const [ttsCache, setTtsCache] = (0, import_react55.useState)(null);
-  const [ttsCacheBusy, setTtsCacheBusy] = (0, import_react55.useState)(false);
-  const previewClearTimerRef = (0, import_react55.useRef)(null);
-  (0, import_react55.useEffect)(() => {
+  const [cleanRange, setCleanRange] = (0, import_react56.useState)("30d");
+  const [clearMemory, setClearMemory] = (0, import_react56.useState)(false);
+  const [cleanPreview, setCleanPreview] = (0, import_react56.useState)(null);
+  const [displayPreview, setDisplayPreview] = (0, import_react56.useState)(null);
+  const [cleanBusy, setCleanBusy] = (0, import_react56.useState)(false);
+  const [cleanNotice, setCleanNotice] = (0, import_react56.useState)("");
+  const [ttsCache, setTtsCache] = (0, import_react56.useState)(null);
+  const [ttsCacheBusy, setTtsCacheBusy] = (0, import_react56.useState)(false);
+  const previewClearTimerRef = (0, import_react56.useRef)(null);
+  (0, import_react56.useEffect)(() => {
     let alive = true;
     api("/tts/cache").then((res) => {
       if (alive && res && typeof res === "object") setTtsCache(res);
@@ -9514,7 +9654,7 @@ function SettingsCleanupSection({ onDataCleared, onError }) {
       setTtsCacheBusy(false);
     }
   };
-  (0, import_react55.useEffect)(() => {
+  (0, import_react56.useEffect)(() => {
     clearTimeout(previewClearTimerRef.current);
     if (cleanPreview) {
       setDisplayPreview(cleanPreview);
@@ -9527,7 +9667,7 @@ function SettingsCleanupSection({ onDataCleared, onError }) {
     previewClearTimerRef.current = setTimeout(() => setDisplayPreview(null), 240);
     return () => clearTimeout(previewClearTimerRef.current);
   }, [cleanPreview]);
-  (0, import_react55.useEffect)(() => () => clearTimeout(previewClearTimerRef.current), []);
+  (0, import_react56.useEffect)(() => () => clearTimeout(previewClearTimerRef.current), []);
   const startCleanupPreview = async () => {
     if (cleanBusy) return;
     setCleanBusy(true);
@@ -9584,7 +9724,7 @@ function SettingsCleanupSection({ onDataCleared, onError }) {
     if (activePreview.memoryWords) summaryParts.push(activePreview.memoryWords + " 个单词记忆进度");
     if (activePreview.memoryChunks) summaryParts.push(activePreview.memoryChunks + " 条语块记忆进度");
   }
-  return /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-setting-section" }, /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-section-head" }, /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-section-label" }, "数据管理")), /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-setting-card" }, /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-setting-row" }, /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-setting-desc eg-lead" }, "按时间清理历史学习记录与文章缓存；不会删除你的偏好设置和自定义词库。"), /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-clean-ranges" }, CLEANUP_RANGES.map((item) => /* @__PURE__ */ import_react55.default.createElement(
+  return /* @__PURE__ */ import_react56.default.createElement("div", { className: "eg-setting-section" }, /* @__PURE__ */ import_react56.default.createElement("div", { className: "eg-section-head" }, /* @__PURE__ */ import_react56.default.createElement("div", { className: "eg-section-label" }, "数据管理")), /* @__PURE__ */ import_react56.default.createElement("div", { className: "eg-setting-card" }, /* @__PURE__ */ import_react56.default.createElement("div", { className: "eg-setting-row" }, /* @__PURE__ */ import_react56.default.createElement("div", { className: "eg-setting-desc eg-lead" }, "按时间清理历史学习记录与文章缓存；不会删除你的偏好设置和自定义词库。"), /* @__PURE__ */ import_react56.default.createElement("div", { className: "eg-clean-ranges" }, CLEANUP_RANGES.map((item) => /* @__PURE__ */ import_react56.default.createElement(
     "button",
     {
       type: "button",
@@ -9599,7 +9739,7 @@ function SettingsCleanupSection({ onDataCleared, onError }) {
       }
     },
     item.label
-  ))), /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-clean-foot" }, /* @__PURE__ */ import_react55.default.createElement("label", { className: "eg-clean-check" }, /* @__PURE__ */ import_react55.default.createElement(
+  ))), /* @__PURE__ */ import_react56.default.createElement("div", { className: "eg-clean-foot" }, /* @__PURE__ */ import_react56.default.createElement("label", { className: "eg-clean-check" }, /* @__PURE__ */ import_react56.default.createElement(
     "input",
     {
       type: "checkbox",
@@ -9611,13 +9751,13 @@ function SettingsCleanupSection({ onDataCleared, onError }) {
         setCleanNotice("");
       }
     }
-  ), /* @__PURE__ */ import_react55.default.createElement("span", null, "同时清除对应时间段内学习中的记忆进度（已掌握单词仅在「全部记录」时清除）")), !cleanPreview ? /* @__PURE__ */ import_react55.default.createElement("button", { type: "button", className: "eg-btn danger", disabled: cleanBusy, onClick: startCleanupPreview }, cleanBusy ? "统计中…" : "清理数据") : null), /* @__PURE__ */ import_react55.default.createElement(
+  ), /* @__PURE__ */ import_react56.default.createElement("span", null, "同时清除对应时间段内学习中的记忆进度（已掌握单词仅在「全部记录」时清除）")), !cleanPreview ? /* @__PURE__ */ import_react56.default.createElement("button", { type: "button", className: "eg-btn danger", disabled: cleanBusy, onClick: startCleanupPreview }, cleanBusy ? "统计中…" : "清理数据") : null), /* @__PURE__ */ import_react56.default.createElement(
     "div",
     {
       className: "eg-collapse eg-clean-confirm-collapse" + (cleanPreview ? " open" : ""),
       "aria-hidden": cleanPreview ? "false" : "true"
     },
-    /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-collapse-inner" }, activePreview ? /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-clean-confirm" }, /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-clean-confirm-text" }, totalItems > 0 ? "将清除「" + (rangeObj ? rangeObj.label : activePreview.range) + "」范围内：" + summaryParts.join("、") + "，操作不可恢复。" : "所选范围内暂无可清理的学习记录或缓存文章。"), /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-clean-confirm-actions" }, /* @__PURE__ */ import_react55.default.createElement(
+    /* @__PURE__ */ import_react56.default.createElement("div", { className: "eg-collapse-inner" }, activePreview ? /* @__PURE__ */ import_react56.default.createElement("div", { className: "eg-clean-confirm" }, /* @__PURE__ */ import_react56.default.createElement("div", { className: "eg-clean-confirm-text" }, totalItems > 0 ? "将清除「" + (rangeObj ? rangeObj.label : activePreview.range) + "」范围内：" + summaryParts.join("、") + "，操作不可恢复。" : "所选范围内暂无可清理的学习记录或缓存文章。"), /* @__PURE__ */ import_react56.default.createElement("div", { className: "eg-clean-confirm-actions" }, /* @__PURE__ */ import_react56.default.createElement(
       "button",
       {
         type: "button",
@@ -9627,7 +9767,7 @@ function SettingsCleanupSection({ onDataCleared, onError }) {
         onClick: () => setCleanPreview(null)
       },
       "取消"
-    ), totalItems > 0 ? /* @__PURE__ */ import_react55.default.createElement(
+    ), totalItems > 0 ? /* @__PURE__ */ import_react56.default.createElement(
       "button",
       {
         type: "button",
@@ -9638,7 +9778,7 @@ function SettingsCleanupSection({ onDataCleared, onError }) {
       },
       cleanBusy ? "清理中…" : "确认清理"
     ) : null)) : null)
-  ), cleanNotice ? /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-notice eg-clean-notice" }, cleanNotice) : null, /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-tts-cache-row" }, /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-setting-info" }, /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-sub-title" }, "语音缓存"), /* @__PURE__ */ import_react55.default.createElement("div", { className: "eg-setting-desc" }, ttsCache && ttsCache.files > 0 ? `已缓存 ${ttsCache.files} 条朗读音频（${formatBytes(ttsCache.bytes)}），清理后下次点击重新生成。` : "本地暂无已缓存的朗读音频。")), /* @__PURE__ */ import_react55.default.createElement(
+  ), cleanNotice ? /* @__PURE__ */ import_react56.default.createElement("div", { className: "eg-notice eg-clean-notice" }, cleanNotice) : null, /* @__PURE__ */ import_react56.default.createElement("div", { className: "eg-tts-cache-row" }, /* @__PURE__ */ import_react56.default.createElement("div", { className: "eg-setting-info" }, /* @__PURE__ */ import_react56.default.createElement("div", { className: "eg-sub-title" }, "语音缓存"), /* @__PURE__ */ import_react56.default.createElement("div", { className: "eg-setting-desc" }, ttsCache && ttsCache.files > 0 ? `已缓存 ${ttsCache.files} 条朗读音频（${formatBytes(ttsCache.bytes)}），清理后下次点击重新生成。` : "本地暂无已缓存的朗读音频。")), /* @__PURE__ */ import_react56.default.createElement(
     "button",
     {
       type: "button",
@@ -9652,7 +9792,7 @@ function SettingsCleanupSection({ onDataCleared, onError }) {
 
 // src/client/features/settings/SettingsView.jsx
 function SettingsView({ onTopicChange, onPhraseConfigChange, onReportConfigChange, onWordBankChange, onDataCleared, onOpenWeekly }) {
-  const [importing, setImporting] = (0, import_react56.useState)(false);
+  const [importing, setImporting] = (0, import_react57.useState)(false);
   const {
     data,
     loading,
@@ -9705,10 +9845,10 @@ function SettingsView({ onTopicChange, onPhraseConfigChange, onReportConfigChang
     handleBankImported
   } = useSettings({ onTopicChange, onPhraseConfigChange, onReportConfigChange, onWordBankChange });
   if (loading && !data) {
-    return /* @__PURE__ */ import_react56.default.createElement("div", { className: "eg-settings" }, /* @__PURE__ */ import_react56.default.createElement("div", { className: "eg-settings-loading" }, /* @__PURE__ */ import_react56.default.createElement("span", { className: "eg-spin" }), "正在加载设置…"), error ? /* @__PURE__ */ import_react56.default.createElement("div", { className: "eg-settings-error" }, error) : null);
+    return /* @__PURE__ */ import_react57.default.createElement("div", { className: "eg-settings" }, /* @__PURE__ */ import_react57.default.createElement("div", { className: "eg-settings-loading" }, /* @__PURE__ */ import_react57.default.createElement("span", { className: "eg-spin" }), "正在加载设置…"), error ? /* @__PURE__ */ import_react57.default.createElement("div", { className: "eg-settings-error" }, error) : null);
   }
   if (importing) {
-    return /* @__PURE__ */ import_react56.default.createElement(
+    return /* @__PURE__ */ import_react57.default.createElement(
       SettingsWordBankImport,
       {
         onClose: () => setImporting(false),
@@ -9724,7 +9864,7 @@ function SettingsView({ onTopicChange, onPhraseConfigChange, onReportConfigChang
   const activeDirection = directions.find((item) => item.id === activeId);
   const fallbackLevel = levels[2] || { id: activeLevel, label: activeLevel, desc: "", detail: "" };
   const fallbackRetention = retentions.find((item) => item.id === 0.9) || { id: activeRetention, label: Math.round(activeRetention * 100) + "%", desc: "自定义", detail: "目标记忆保留率越高，复习安排越紧密。" };
-  return /* @__PURE__ */ import_react56.default.createElement("div", { className: "eg-settings" }, /* @__PURE__ */ import_react56.default.createElement(
+  return /* @__PURE__ */ import_react57.default.createElement("div", { className: "eg-settings" }, /* @__PURE__ */ import_react57.default.createElement(
     SettingsPracticeSection,
     {
       settings,
@@ -9753,7 +9893,7 @@ function SettingsView({ onTopicChange, onPhraseConfigChange, onReportConfigChang
       onChooseTtsRate: chooseTtsRate,
       onChooseTtsAutoWord: chooseTtsAutoWord
     }
-  ), /* @__PURE__ */ import_react56.default.createElement(
+  ), /* @__PURE__ */ import_react57.default.createElement(
     SettingsWordBankSection,
     {
       activeBankId,
@@ -9768,7 +9908,7 @@ function SettingsView({ onTopicChange, onPhraseConfigChange, onReportConfigChang
         setImporting(true);
       }
     }
-  ), /* @__PURE__ */ import_react56.default.createElement(
+  ), /* @__PURE__ */ import_react57.default.createElement(
     SettingsChoiceSection,
     {
       title: "记忆调度（FSRS）",
@@ -9780,7 +9920,7 @@ function SettingsView({ onTopicChange, onPhraseConfigChange, onReportConfigChang
       fallbackActiveItem: fallbackRetention,
       onSelect: chooseRetention
     }
-  ), /* @__PURE__ */ import_react56.default.createElement(
+  ), /* @__PURE__ */ import_react57.default.createElement(
     SettingsChoiceSection,
     {
       title: "文章难度",
@@ -9792,7 +9932,7 @@ function SettingsView({ onTopicChange, onPhraseConfigChange, onReportConfigChang
       fallbackActiveItem: fallbackLevel,
       onSelect: chooseReportLevel
     }
-  ), /* @__PURE__ */ import_react56.default.createElement(
+  ), /* @__PURE__ */ import_react57.default.createElement(
     SettingsDirectionSection,
     {
       sessionLink: settings.sessionLink,
@@ -9805,7 +9945,7 @@ function SettingsView({ onTopicChange, onPhraseConfigChange, onReportConfigChang
       onAddCustom: addCustom,
       onRemoveCustom: removeCustom
     }
-  ), /* @__PURE__ */ import_react56.default.createElement(SettingsCleanupSection, { onDataCleared, onError: setError }), error ? /* @__PURE__ */ import_react56.default.createElement("div", { className: "eg-settings-error" }, error) : null);
+  ), /* @__PURE__ */ import_react57.default.createElement(SettingsCleanupSection, { onDataCleared, onError: setError }), error ? /* @__PURE__ */ import_react57.default.createElement("div", { className: "eg-settings-error" }, error) : null);
 }
 
 // src/client/shell/EnglishGymBoard.jsx
@@ -9863,23 +10003,23 @@ function EnglishGymBoard() {
     shallowEqual
   );
   const ttsState = useTtsState();
-  const [tab, setTab] = (0, import_react57.useState)("word");
-  const [phraseMode, setPhraseModeState] = (0, import_react57.useState)(readInitialPhraseMode);
-  const [mounted, setMounted] = (0, import_react57.useState)(open);
-  const [closing, setClosing] = (0, import_react57.useState)(false);
-  const tabsRef = (0, import_react57.useRef)(null);
-  const tabRefs = (0, import_react57.useRef)({});
-  const bodyRef = (0, import_react57.useRef)(null);
-  const prevTabRef = (0, import_react57.useRef)(tab);
-  const tabDirRef = (0, import_react57.useRef)("none");
-  const [slider, setSlider] = (0, import_react57.useState)({ left: 0, width: 0, ready: false });
-  const [confettiKey, setConfettiKey] = (0, import_react57.useState)(0);
-  const lastBurstRef = (0, import_react57.useRef)(burst);
-  const lastWordReqTickRef = (0, import_react57.useRef)(0);
-  const lastCoachReqTickRef = (0, import_react57.useRef)(0);
-  const lastWeeklyReqTickRef = (0, import_react57.useRef)(0);
-  const settingsLoadedRef = (0, import_react57.useRef)(false);
-  const selectTab = (0, import_react57.useCallback)((nextId) => {
+  const [tab, setTab] = (0, import_react58.useState)("word");
+  const [phraseMode, setPhraseModeState] = (0, import_react58.useState)(readInitialPhraseMode);
+  const [mounted, setMounted] = (0, import_react58.useState)(open);
+  const [closing, setClosing] = (0, import_react58.useState)(false);
+  const tabsRef = (0, import_react58.useRef)(null);
+  const tabRefs = (0, import_react58.useRef)({});
+  const bodyRef = (0, import_react58.useRef)(null);
+  const prevTabRef = (0, import_react58.useRef)(tab);
+  const tabDirRef = (0, import_react58.useRef)("none");
+  const [slider, setSlider] = (0, import_react58.useState)({ left: 0, width: 0, ready: false });
+  const [confettiKey, setConfettiKey] = (0, import_react58.useState)(0);
+  const lastBurstRef = (0, import_react58.useRef)(burst);
+  const lastWordReqTickRef = (0, import_react58.useRef)(0);
+  const lastCoachReqTickRef = (0, import_react58.useRef)(0);
+  const lastWeeklyReqTickRef = (0, import_react58.useRef)(0);
+  const settingsLoadedRef = (0, import_react58.useRef)(false);
+  const selectTab = (0, import_react58.useCallback)((nextId) => {
     stopTts();
     const prevIdx = TABS.findIndex((item) => item.id === prevTabRef.current);
     const nextIdx = TABS.findIndex((item) => item.id === nextId);
@@ -9887,7 +10027,7 @@ function EnglishGymBoard() {
     prevTabRef.current = nextId;
     setTab(nextId);
   }, []);
-  const toggleMute = (0, import_react57.useCallback)(
+  const toggleMute = (0, import_react58.useCallback)(
     (e) => {
       if (e && e.detail > 0 && e.currentTarget) e.currentTarget.blur();
       const next = !ttsEnabled;
@@ -9920,7 +10060,7 @@ function EnglishGymBoard() {
   const drill = usePhraseDrill({ open, active: tab === "drill" && phraseMode === "context" });
   const chunkDrill = usePhraseChunk({ open, active: tab === "drill" && phraseMode === "chunk" });
   const dailyReport = useReport({ open, active: tab === "report" });
-  const switchPhraseMode = (0, import_react57.useCallback)((nextMode) => {
+  const switchPhraseMode = (0, import_react58.useCallback)((nextMode) => {
     const normalized = nextMode === "context" ? "context" : "chunk";
     if (normalized === phraseMode) return;
     stopTts();
@@ -9930,7 +10070,7 @@ function EnglishGymBoard() {
     } catch {
     }
   }, [phraseMode]);
-  (0, import_react57.useEffect)(() => {
+  (0, import_react58.useEffect)(() => {
     if (open) {
       setMounted(true);
       setClosing(false);
@@ -9975,42 +10115,42 @@ function EnglishGymBoard() {
   useIsoLayoutEffect(() => {
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
   }, [tab]);
-  (0, import_react57.useEffect)(() => {
+  (0, import_react58.useEffect)(() => {
     if (!open || settingsLoadedRef.current) return;
     settingsLoadedRef.current = true;
     api("/settings").then((result) => store.setSettings(result.settings)).catch(() => {
       settingsLoadedRef.current = false;
     });
   }, [open]);
-  (0, import_react57.useEffect)(() => {
+  (0, import_react58.useEffect)(() => {
     if (!burst || burst === lastBurstRef.current) return;
     lastBurstRef.current = burst;
     setConfettiKey(burst);
     const timer = setTimeout(() => setConfettiKey(0), 1400);
     return () => clearTimeout(timer);
   }, [burst]);
-  (0, import_react57.useEffect)(() => {
+  (0, import_react58.useEffect)(() => {
     const req = wordModeRequest;
     if (!req || !req.tick || req.tick === lastWordReqTickRef.current) return;
     lastWordReqTickRef.current = req.tick;
     selectTab("word");
   }, [wordModeRequest, selectTab]);
-  (0, import_react57.useEffect)(() => {
+  (0, import_react58.useEffect)(() => {
     const req = openCoachRequest;
     if (!req || !req.tick || req.tick === lastCoachReqTickRef.current) return;
     lastCoachReqTickRef.current = req.tick;
     selectTab("coach");
   }, [openCoachRequest, selectTab]);
-  (0, import_react57.useEffect)(() => {
+  (0, import_react58.useEffect)(() => {
     const req = openWeeklyRequest;
     if (!req || !req.tick || req.tick === lastWeeklyReqTickRef.current) return;
     lastWeeklyReqTickRef.current = req.tick;
     selectTab("dashboard");
   }, [openWeeklyRequest, selectTab]);
-  (0, import_react57.useEffect)(() => {
+  (0, import_react58.useEffect)(() => {
     if (open || !store.stats) refreshStats();
   }, [open]);
-  (0, import_react57.useEffect)(() => {
+  (0, import_react58.useEffect)(() => {
     if (!open) return;
     const onKey = (e) => {
       if (e.isComposing || e.keyCode === 229) return;
@@ -10020,7 +10160,7 @@ function EnglishGymBoard() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
   if (!mounted) return null;
-  return /* @__PURE__ */ import_react57.default.createElement(
+  return /* @__PURE__ */ import_react58.default.createElement(
     "div",
     {
       className: "eg-panel" + (closing ? " is-closing" : "") + (dragging ? " is-dragging" : "") + (resizing ? " is-resizing" : ""),
@@ -10032,13 +10172,13 @@ function EnglishGymBoard() {
       onPointerUp: onPanelUp,
       onPointerCancel: onPanelUp
     },
-    /* @__PURE__ */ import_react57.default.createElement("div", { className: "eg-head" }, /* @__PURE__ */ import_react57.default.createElement("span", { className: "eg-grip", "aria-hidden": "true" }, "⠿"), /* @__PURE__ */ import_react57.default.createElement(
+    /* @__PURE__ */ import_react58.default.createElement("div", { className: "eg-head" }, /* @__PURE__ */ import_react58.default.createElement("span", { className: "eg-grip", "aria-hidden": "true" }, "⠿"), /* @__PURE__ */ import_react58.default.createElement(
       "div",
       {
         ref: tabsRef,
         className: "eg-tabs" + (slider.ready ? " has-slider" : "") + (tabsFade.left ? " has-fade-left" : "") + (tabsFade.right ? " has-fade-right" : "")
       },
-      TABS.map((t) => /* @__PURE__ */ import_react57.default.createElement(
+      TABS.map((t) => /* @__PURE__ */ import_react58.default.createElement(
         "button",
         {
           key: t.id,
@@ -10048,12 +10188,12 @@ function EnglishGymBoard() {
           className: "eg-tab" + (tab === t.id ? " active" : ""),
           onClick: () => selectTab(t.id)
         },
-        /* @__PURE__ */ import_react57.default.createElement("span", null, t.label),
-        t.id === "word" && reviewCount > 0 ? /* @__PURE__ */ import_react57.default.createElement("span", { className: "eg-tab-badge", "aria-label": "待复习 " + reviewCount + " 词" }, reviewCount > 99 ? "99+" : reviewCount) : null,
-        t.id === "coach" && liveCoachOn && (coachAnalyzing || coachUnread > 0) ? /* @__PURE__ */ import_react57.default.createElement("i", { className: "eg-tab-dot" + (coachAnalyzing ? " is-pulse" : ""), "aria-hidden": "true" }) : null,
-        t.id === "dashboard" && (weeklyGenerating || weeklyUnread > 0) ? /* @__PURE__ */ import_react57.default.createElement("i", { className: "eg-tab-dot" + (weeklyGenerating ? " is-pulse" : ""), "aria-hidden": "true" }) : null
+        /* @__PURE__ */ import_react58.default.createElement("span", null, t.label),
+        t.id === "word" && reviewCount > 0 ? /* @__PURE__ */ import_react58.default.createElement("span", { className: "eg-tab-badge", "aria-label": "待复习 " + reviewCount + " 词" }, reviewCount > 99 ? "99+" : reviewCount) : null,
+        t.id === "coach" && liveCoachOn && (coachAnalyzing || coachUnread > 0) ? /* @__PURE__ */ import_react58.default.createElement("i", { className: "eg-tab-dot" + (coachAnalyzing ? " is-pulse" : ""), "aria-hidden": "true" }) : null,
+        t.id === "dashboard" && (weeklyGenerating || weeklyUnread > 0) ? /* @__PURE__ */ import_react58.default.createElement("i", { className: "eg-tab-dot" + (weeklyGenerating ? " is-pulse" : ""), "aria-hidden": "true" }) : null
       )),
-      slider.ready ? /* @__PURE__ */ import_react57.default.createElement(
+      slider.ready ? /* @__PURE__ */ import_react58.default.createElement(
         "span",
         {
           className: "eg-tab-indicator",
@@ -10061,7 +10201,7 @@ function EnglishGymBoard() {
           style: { transform: "translateX(" + slider.left + "px)", width: slider.width + "px" }
         }
       ) : null
-    ), /* @__PURE__ */ import_react57.default.createElement("div", { className: "eg-head-right" }, /* @__PURE__ */ import_react57.default.createElement(
+    ), /* @__PURE__ */ import_react58.default.createElement("div", { className: "eg-head-right" }, /* @__PURE__ */ import_react58.default.createElement(
       "button",
       {
         type: "button",
@@ -10071,7 +10211,7 @@ function EnglishGymBoard() {
         "aria-label": ttsEnabled ? "静音（关闭语音朗读）" : "开启语音朗读",
         title: ttsEnabled ? "点击静音（关闭语音朗读）" : "已静音，点击恢复语音朗读"
       },
-      /* @__PURE__ */ import_react57.default.createElement(
+      /* @__PURE__ */ import_react58.default.createElement(
         SpeakIcon,
         {
           muted: !ttsEnabled,
@@ -10079,21 +10219,21 @@ function EnglishGymBoard() {
           size: 14
         }
       )
-    ), /* @__PURE__ */ import_react57.default.createElement("button", { className: "eg-close", onClick: () => store.setOpen(false), title: "收起" }, "✕"))),
-    /* @__PURE__ */ import_react57.default.createElement("div", { className: "eg-body", ref: bodyRef }, /* @__PURE__ */ import_react57.default.createElement("div", { className: "eg-view", key: tab, "data-dir": tabDirRef.current }, tab === "drill" ? /* @__PURE__ */ import_react57.default.createElement("div", { className: "eg-drill" }, /* @__PURE__ */ import_react57.default.createElement(
+    ), /* @__PURE__ */ import_react58.default.createElement("button", { className: "eg-close", onClick: () => store.setOpen(false), title: "收起" }, "✕"))),
+    /* @__PURE__ */ import_react58.default.createElement("div", { className: "eg-body", ref: bodyRef }, /* @__PURE__ */ import_react58.default.createElement("div", { className: "eg-view", key: tab, "data-dir": tabDirRef.current }, tab === "drill" ? /* @__PURE__ */ import_react58.default.createElement("div", { className: "eg-drill" }, /* @__PURE__ */ import_react58.default.createElement(
       PhraseModeBar,
       {
         mode: phraseMode,
         onSwitchMode: switchPhraseMode
       }
-    ), phraseMode === "chunk" ? /* @__PURE__ */ import_react57.default.createElement(
+    ), phraseMode === "chunk" ? /* @__PURE__ */ import_react58.default.createElement(
       PhraseChunkView,
       {
         chunkDrill,
         open,
         active: tab === "drill" && phraseMode === "chunk"
       }
-    ) : /* @__PURE__ */ import_react57.default.createElement(
+    ) : /* @__PURE__ */ import_react58.default.createElement(
       PhraseView,
       {
         key: drill.card ? drill.card.turnKey || drill.card.id : drill.feedback ? "fb" : "loading",
@@ -10113,7 +10253,7 @@ function EnglishGymBoard() {
         onRetry: drill.retry,
         onNext: drill.next
       }
-    )) : tab === "word" ? /* @__PURE__ */ import_react57.default.createElement(WordView, { key: "word", open, bankRev: wordBankRev }) : tab === "coach" ? /* @__PURE__ */ import_react57.default.createElement(CoachView, { open, active: tab === "coach", sessionId }) : tab === "report" ? /* @__PURE__ */ import_react57.default.createElement(
+    )) : tab === "word" ? /* @__PURE__ */ import_react58.default.createElement(WordView, { key: "word", open, bankRev: wordBankRev }) : tab === "coach" ? /* @__PURE__ */ import_react58.default.createElement(CoachView, { open, active: tab === "coach", sessionId }) : tab === "report" ? /* @__PURE__ */ import_react58.default.createElement(
       ReportView,
       {
         report: dailyReport.report,
@@ -10124,7 +10264,7 @@ function EnglishGymBoard() {
         onRefresh: () => dailyReport.refresh(true),
         onRetryEnrich: dailyReport.retryEnrich
       }
-    ) : tab === "dashboard" ? /* @__PURE__ */ import_react57.default.createElement(DashboardView, { key: "dashboard", open, active: tab === "dashboard" }) : /* @__PURE__ */ import_react57.default.createElement(
+    ) : tab === "dashboard" ? /* @__PURE__ */ import_react58.default.createElement(DashboardView, { key: "dashboard", open, active: tab === "dashboard" }) : /* @__PURE__ */ import_react58.default.createElement(
       SettingsView,
       {
         onPhraseConfigChange: drill.reset,
@@ -10156,8 +10296,8 @@ function EnglishGymBoard() {
         }
       }
     ))),
-    confettiKey ? /* @__PURE__ */ import_react57.default.createElement(Confetti, { key: confettiKey }) : null,
-    /* @__PURE__ */ import_react57.default.createElement(
+    confettiKey ? /* @__PURE__ */ import_react58.default.createElement(Confetti, { key: confettiKey }) : null,
+    /* @__PURE__ */ import_react58.default.createElement(
       "div",
       {
         className: "eg-resize",

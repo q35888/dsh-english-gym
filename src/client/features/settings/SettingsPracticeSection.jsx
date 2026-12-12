@@ -5,6 +5,7 @@ import { SwitchRow } from '#client/components/SwitchRow.jsx'
 import { formatDshStatusLabel, formatScheduleLabel } from '#client/core/format.js'
 import { stopTts } from '#client/core/tts.js'
 import { TTS_WORD_CONTENT } from '#shared/constants.js'
+import { SettingsLearningModel } from './SettingsLearningModel.jsx'
 
 export function SettingsPracticeSection({
   settings,
@@ -224,9 +225,11 @@ export function SettingsPracticeSection({
           </div>
         </SwitchRow>
 
+        <SettingsLearningModel value={settings.learningModel} onSave={onSave} />
+
         <SwitchRow
           title="深度思考"
-          desc="关闭后将跳过思考过程以大幅加快文章生成、出题与讲解速度；开启后可按需调节模型思考强度（仅对支持思考的模型生效）。"
+          desc="关闭可加快出题与讲解。不支持关闭的模型会尝试最低思考强度。"
           checked={thinkingOn}
           onToggle={() => onChooseReasoningEffort(thinkingOn ? 'off' : lastEnabledRef.current || 'low')}
         >

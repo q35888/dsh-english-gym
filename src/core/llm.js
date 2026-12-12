@@ -132,8 +132,10 @@ async function resolveModelReasoning(llm, provider, model) {
 }
 
 export function getRoute(ctx, config) {
-  let provider = config && config.provider ? String(config.provider) : ''
-  let model = config && config.model ? String(config.model) : ''
+  // 每次调用只取一次快照，切换模型不改变在途请求和重试的去向。
+  const target = config?.getLearningModel ? config.getLearningModel() : config
+  let provider = target?.provider ? String(target.provider) : ''
+  let model = target?.model ? String(target.model) : ''
   let reasoningEffort = ''
   try {
     const svc = ctx.get('agentDefaultModel')

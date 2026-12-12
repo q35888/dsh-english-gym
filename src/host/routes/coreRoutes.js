@@ -1,6 +1,7 @@
 import { hasLlm } from '#core/llm.js'
 import { buildDashboardFromDb } from '#features/activity/activityService.js'
 import { executeCleanup, previewCleanup } from '#features/maintenance/maintenanceService.js'
+import { listLearningModels, validateLearningModel } from '#features/settings/settingsModels.js'
 import { readBody, sendJson } from '#host/http.js'
 
 export function createCoreRoutes({ ctx, conf, dir, settings, coach, weekly, getSummary }) {
@@ -53,6 +54,11 @@ export function createCoreRoutes({ ctx, conf, dir, settings, coach, weekly, getS
     },
     {
       method: 'GET',
+      path: '/models',
+      handler: async ({ url, res }) => sendJson(res, 200, await listLearningModels(ctx, url.searchParams.get('provider'))),
+    },
+    {
+      method: 'GET',
       path: '/settings',
       handler: ({ res }) => sendJson(res, 200, settings.get()),
     },
@@ -61,6 +67,7 @@ export function createCoreRoutes({ ctx, conf, dir, settings, coach, weekly, getS
       path: '/settings',
       handler: async ({ req, res }) => {
         const body = await readBody(req)
+        if (body?.learningModel !== undefined) await validateLearningModel(ctx, body.learningModel)
         const prevSettings = settings.get().settings
         if (body && typeof body.weeklyReport === 'boolean') {
           const curEnabled = Boolean(prevSettings.weeklyReport)

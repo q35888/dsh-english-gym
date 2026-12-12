@@ -73,6 +73,32 @@
 .eg-effort-list {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px;
 }
+.eg-model-modes {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 10px;
+}
+.eg-model-fields { display: grid; gap: 9px; margin-top: 12px; }
+.eg-model-field {
+  position: relative; display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 8px; align-items: center; min-width: 0;
+}
+.eg-model-field::after {
+  content: ''; position: absolute; right: 13px; bottom: 15px; width: 6px; height: 6px; pointer-events: none;
+  border: solid var(--eg-ink-2); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+.eg-model-field select {
+  appearance: none; box-sizing: border-box; width: 100%; min-width: 0; height: 34px;
+  padding: 0 30px 0 10px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--eg-line-2); background: var(--eg-bg); color: var(--eg-ink);
+  font: 500 var(--eg-fs-sm)/1.4 var(--eg-font); text-overflow: ellipsis;
+}
+.eg-model-field select:hover:enabled { border-color: var(--eg-accent); }
+.eg-model-field select:disabled { cursor: default; color: var(--eg-ink-2); background: var(--eg-bg-2); }
+.eg-model-field select:focus-visible, .eg-model-status button:focus-visible { outline: 2px solid var(--eg-accent); outline-offset: 2px; }
+.eg-model-status:not(:empty) { margin-top: 8px; color: var(--eg-ink-2); font-size: var(--eg-fs-xs); overflow-wrap: anywhere; }
+.eg-model-status button { border: 0; background: none; padding: 3px 8px; cursor: pointer; font: inherit; color: var(--eg-accent-ink); }
+@container (max-width: 279px) {
+  .eg-model-field { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .eg-model-modes .eg-effort-btn { padding-inline: 3px; }
+}
 .eg-phonetic-mode-list {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 10px;
 }

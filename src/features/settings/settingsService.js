@@ -11,6 +11,7 @@ import {
   TTS_AUTO_MODES,
   TTS_RATES,
 } from '#shared/constants.js'
+import { normalizeLearningModel } from './settingsModels.js'
 import { readSettings, writeSettings } from './settingsRepo.js'
 
 export {
@@ -142,6 +143,8 @@ export function normalizeSettings(raw, fallbackLevel) {
     sessionLink: source.sessionLink === true,
     reportLevel: normalizeReportLevel(source.reportLevel, fallbackLevel || DEFAULT_SETTINGS.reportLevel),
     fsrsRetention: normalizeFsrsRetention(source.fsrsRetention, DEFAULT_SETTINGS.fsrsRetention),
+    // 没设置过时保留旧版配置文件的优先级；显式 null 才表示切回 DSH。
+    ...(source.learningModel !== undefined ? { learningModel: normalizeLearningModel(source.learningModel) } : {}),
     reasoningEffort: normalizeReasoningEffort(source.reasoningEffort, DEFAULT_SETTINGS.reasoningEffort),
     phoneticMode: normalizePhoneticMode(source.phoneticMode, DEFAULT_SETTINGS.phoneticMode),
     liveCoach: source.liveCoach === true,
@@ -176,8 +179,14 @@ export function selectedTopic(settings, fallback) {
 export function createSettingsService({ dir, conf }) {
   const defaultLevel = normalizeReportLevel(conf && conf.level, DEFAULT_SETTINGS.reportLevel)
 
+  function getLearningModel() {
+    const { learningModel } = readSettings(dir)
+    return learningModel === undefined ? conf : normalizeLearningModel(learningModel)
+  }
+
   function get() {
     const settings = normalizeSettings(readSettings(dir), defaultLevel)
+    if (settings.learningModel === undefined) settings.learningModel = normalizeLearningModel(conf)
     return {
       settings,
       directions: listDirections(settings),
@@ -207,6 +216,7 @@ export function createSettingsService({ dir, conf }) {
     if (body.fsrsRetention !== undefined) {
       next.fsrsRetention = normalizeFsrsRetention(body.fsrsRetention, next.fsrsRetention)
     }
+    if (body.learningModel !== undefined) next.learningModel = normalizeLearningModel(body.learningModel)
     if (body.reasoningEffort !== undefined) {
       next.reasoningEffort = normalizeReasoningEffort(body.reasoningEffort, next.reasoningEffort)
     }
@@ -251,5 +261,5 @@ export function createSettingsService({ dir, conf }) {
     return get().settings.reasoningEffort
   }
 
-  return { get, update, getTopic, getReportLevel, getReasoningEffort }
+  return { get, update, getTopic, getReportLevel, getReasoningEffort, getLearningModel }
 }
