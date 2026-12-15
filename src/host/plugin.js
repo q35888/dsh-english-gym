@@ -1,5 +1,6 @@
 import { closeDb, resolveDataDir } from '#core/store.js'
 import { createCoachService } from '#features/coach/coachService.js'
+import { createLookupService } from '#features/lookup/lookupService.js'
 import { createPhraseService } from '#features/phrase/phraseService.js'
 import { createReportService } from '#features/report/reportService.js'
 import { createSettingsService } from '#features/settings/settingsService.js'
@@ -10,6 +11,7 @@ import { createWordService } from '#features/word/wordService.js'
 import { createRouter } from './router.js'
 import { createCoachRoutes } from './routes/coachRoutes.js'
 import { createCoreRoutes } from './routes/coreRoutes.js'
+import { createLookupRoutes } from './routes/lookupRoutes.js'
 import { createPhraseRoutes } from './routes/phraseRoutes.js'
 import { createReportRoutes } from './routes/reportRoutes.js'
 import { createTtsRoutes } from './routes/ttsRoutes.js'
@@ -44,6 +46,7 @@ export function createEnglishGym(ctx, rawConfig) {
   const phrase = createPhraseService({ ctx, conf, dir, getTopic, getReasoningEffort })
   const tts = createTtsService({ dir, getSettings: () => settings.get().settings })
   const word = createWordService({ ctx, conf, dir, getReasoningEffort, prepareSpeech: tts.prepareWord })
+  const lookup = createLookupService({ ctx, conf, dir, getReasoningEffort })
   const report = createReportService({ ctx, conf, dir, getTopic, getReportLevel, getReasoningEffort })
   const weekly = createWeeklyService({ ctx, conf, dir, getReasoningEffort })
   const coach = createCoachService({
@@ -71,6 +74,7 @@ export function createEnglishGym(ctx, rawConfig) {
       ...createCoreRoutes({ ctx, conf, dir, settings, coach, weekly, word, getSummary }),
       ...createPhraseRoutes({ phrase, getSummary }),
       ...createWordRoutes({ word, getSummary }),
+      ...createLookupRoutes({ lookup }),
       ...createReportRoutes({ report }),
       ...createCoachRoutes({ coach, sseHub: coachSseHub }),
       ...createWeeklyRoutes({ weekly, sseHub: weeklySseHub }),

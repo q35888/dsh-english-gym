@@ -1,6 +1,6 @@
 {
   "name": "dsh-english-gym",
-  "version": "0.9.14",
+  "version": "0.9.15",
   "type": "module",
   "scripts": {
     "build:client": "node scripts/build-client.mjs",

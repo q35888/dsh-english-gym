@@ -19,6 +19,8 @@ import { ReportView } from '#client/features/report/ReportView.jsx'
 import { CoachView } from '#client/features/coach/CoachView.jsx'
 import { DashboardView, invalidateDashboardCache } from '#client/features/dashboard/DashboardView.jsx'
 import { SettingsView } from '#client/features/settings/SettingsView.jsx'
+import { useLookup } from '#client/features/lookup/useLookup.js'
+import { LookupPopover } from '#client/features/lookup/LookupPopover.jsx'
 
 const PHRASE_MODE_KEY = 'eg-phrase-mode'
 
@@ -57,6 +59,7 @@ export function EnglishGymBoard() {
     weeklyUnread,
     weeklyGenerating,
     ttsEnabled,
+    wordBankId,
   } = useSharedSelector(
     (s) => ({
       open: s.open,
@@ -73,6 +76,7 @@ export function EnglishGymBoard() {
       weeklyUnread: Number(s.weekly && s.weekly.unread) || 0,
       weeklyGenerating: Boolean(s.weekly && s.weekly.generating),
       ttsEnabled: !(s.settings && s.settings.ttsEnabled === false),
+      wordBankId: (s.settings && s.settings.wordBankId) || '',
     }),
     shallowEqual,
   )
@@ -83,6 +87,7 @@ export function EnglishGymBoard() {
   const [closing, setClosing] = useState(false)
   const tabsRef = useRef(null)
   const tabRefs = useRef({})
+  const panelRef = useRef(null)
   const bodyRef = useRef(null)
   const prevTabRef = useRef(tab)
   const tabDirRef = useRef('none')
@@ -139,6 +144,15 @@ export function EnglishGymBoard() {
   const drill = usePhraseDrill({ open, active: tab === 'drill' && phraseMode === 'context' })
   const chunkDrill = usePhraseChunk({ open, active: tab === 'drill' && phraseMode === 'chunk' })
   const dailyReport = useReport({ open, active: tab === 'report' })
+  const { lookup, openLookup, closeLookup, explainInContext, retryLookup } = useLookup({
+    open,
+    mounted,
+    tab,
+    bankRev: wordBankRev,
+    panelRef,
+    bodyRef,
+    bankId: wordBankId,
+  })
 
   const switchPhraseMode = useCallback((nextMode) => {
     const normalized = nextMode === 'context' ? 'context' : 'chunk'
@@ -263,6 +277,7 @@ export function EnglishGymBoard() {
 
   return (
     <div
+      ref={panelRef}
       className={
         'eg-panel' +
         (closing ? ' is-closing' : '') +
@@ -387,6 +402,8 @@ export function EnglishGymBoard() {
               enriching={dailyReport.enriching}
               enrichError={dailyReport.enrichError}
               error={dailyReport.error}
+              activeTermId={lookup && lookup.highlightItem ? lookup.highlightItem.word : null}
+              onWordLookup={openLookup}
               onRefresh={() => dailyReport.refresh(true)}
               onRetryEnrich={dailyReport.retryEnrich}
             />
@@ -425,6 +442,14 @@ export function EnglishGymBoard() {
           )}
         </div>
       </div>
+      <LookupPopover
+        lookup={lookup}
+        panelRef={panelRef}
+        bodyRef={bodyRef}
+        onClose={closeLookup}
+        onExplainContext={explainInContext}
+        onRetry={retryLookup}
+      />
       {confettiKey ? <Confetti key={confettiKey} /> : null}
       <div
         className="eg-resize"

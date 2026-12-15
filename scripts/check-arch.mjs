@@ -9,7 +9,8 @@ const CODE_EXTS = new Set(['.js', '.mjs', '.jsx'])
 const BACKEND_FEATURE_ALLOWLIST = {
   activity: new Set(),
   coach: new Set(['settings']),
-  maintenance: new Set(['activity', 'coach', 'phrase', 'report', 'weekly', 'word']),
+  lookup: new Set(['settings', 'word']),
+  maintenance: new Set(['activity', 'coach', 'lookup', 'phrase', 'report', 'weekly', 'word']),
   phrase: new Set(['activity', 'settings', 'word']),
   report: new Set(['settings', 'word']),
   settings: new Set(),
@@ -22,6 +23,7 @@ const BACKEND_FEATURE_ALLOWLIST = {
 const CLIENT_FEATURE_ALLOWLIST = {
   coach: new Set(),
   dashboard: new Set(['weekly']),
+  lookup: new Set(),
   phrase: new Set(),
   report: new Set(),
   settings: new Set(),

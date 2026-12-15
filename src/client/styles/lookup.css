@@ -1,0 +1,237 @@
+/* ===== 浮窗内统一查词卡（LookupPopover） ===== */
+.eg-lpop {
+  position: absolute;
+  z-index: 30;
+  max-width: calc(100% - 16px);
+  padding: 10px 12px 11px;
+  border-radius: 12px;
+  background: var(--eg-bg);
+  border: 1px solid var(--eg-line-2);
+  box-shadow: var(--eg-shadow);
+  color: var(--eg-ink);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .13s var(--eg-ease);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.eg-lpop.is-placed {
+  opacity: 1;
+  pointer-events: auto;
+  animation: eg-lpop-in .16s var(--eg-spring) both;
+}
+
+@keyframes eg-lpop-in {
+  from { opacity: 0; transform: translateY(4px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+
+.eg-lpop-arrow {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background: var(--eg-bg);
+  border-left: 1px solid var(--eg-line-2);
+  border-top: 1px solid var(--eg-line-2);
+  transform: translateX(-50%) rotate(45deg);
+  pointer-events: none;
+}
+
+.eg-lpop.is-below .eg-lpop-arrow {
+  top: -6px;
+}
+
+.eg-lpop.is-above .eg-lpop-arrow {
+  bottom: -6px;
+  transform: translateX(-50%) rotate(225deg);
+}
+
+.eg-lpop-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.eg-lpop-word-wrap {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.eg-lpop-word {
+  font-family: var(--eg-en);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--eg-ink);
+  overflow-wrap: anywhere;
+}
+
+.eg-lpop-lemma {
+  font-family: var(--eg-en);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--eg-ink-2);
+  white-space: nowrap;
+}
+
+.eg-lpop-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+  margin-top: -2px;
+  margin-right: -4px;
+}
+
+.eg-lpop-close {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--eg-ink-2);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--eg-dur) ease, color var(--eg-dur) ease;
+}
+
+.eg-lpop-close:hover {
+  background: var(--eg-bg-2);
+  color: var(--eg-ink);
+}
+
+.eg-lpop-phonetics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.eg-lpop-phonetics .eg-phonetic-btn {
+  padding: 2px 7px;
+  font-size: 11.5px;
+}
+
+.eg-lpop-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--eg-ink-2);
+}
+
+.eg-lpop-pos {
+  font-weight: 600;
+}
+
+.eg-lpop-src {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--eg-bg-2);
+  border: 1px solid var(--eg-line);
+  color: var(--eg-ink-2);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.eg-lpop-body {
+  margin-top: 7px;
+}
+
+.eg-lpop-meaning {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--eg-ink);
+  overflow-wrap: anywhere;
+}
+
+.eg-lpop-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--eg-ink-2);
+}
+
+.eg-lpop-status .eg-spin {
+  width: 12px;
+  height: 12px;
+  border-width: 1.8px;
+}
+
+.eg-lpop-err {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--eg-bad);
+}
+
+.eg-lpop-empty {
+  font-size: 12.5px;
+  color: var(--eg-ink-2);
+}
+
+.eg-lpop-note {
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--eg-ink-2);
+}
+
+.eg-lpop-foot {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--eg-line);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.eg-lpop-ctx-btn,
+.eg-lpop-link {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: transparent;
+  padding: 2px 4px;
+  border-radius: 5px;
+  color: var(--eg-accent);
+  font: 600 11.5px/1.3 var(--eg-font);
+  cursor: pointer;
+  transition: background var(--eg-dur) ease, color var(--eg-dur) ease;
+}
+
+.eg-lpop-ctx-btn:hover,
+.eg-lpop-link:hover {
+  background: var(--eg-accent-soft);
+}
+
+.eg-lpop-ctx {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--eg-line);
+}
+
+.eg-lpop-ctx-meaning {
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: var(--eg-ink);
+}

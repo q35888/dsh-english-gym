@@ -73,11 +73,10 @@ export function ReportParagraph({
   reveal,
   explains,
   activeTermId,
-  termRefs,
   onToggleGist,
   onToggleSentence,
   onExplainToggle,
-  termHandlers,
+  onWordClick,
 }) {
   const renderSeg = (seg, j) => {
     if (seg.type === 'slash') {
@@ -100,20 +99,18 @@ export function ReportParagraph({
     return (
       <mark
         key={seg.id + '-' + j}
-        ref={(el) => {
-          if (el) termRefs.current[seg.id] = el
-          else delete termRefs.current[seg.id]
-        }}
         className={'eg-rword' + (isActive ? ' is-active' : '') + (seg.inCore ? ' is-core' : '')}
         role="button"
         tabIndex={0}
         aria-expanded={isActive ? 'true' : 'false'}
-        onMouseEnter={() => termHandlers.onEnter(seg)}
-        onMouseLeave={termHandlers.onLeave}
-        onClick={(e) => termHandlers.onClick(e, seg)}
-        onFocus={() => termHandlers.onFocus(seg)}
-        onBlur={termHandlers.onBlur}
-        onKeyDown={(e) => termHandlers.onKeyDown(e, seg)}
+        onClick={(e) => onWordClick(e, seg)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            e.stopPropagation()
+            onWordClick(e, seg)
+          }
+        }}
       >
         {seg.text}
       </mark>
@@ -125,6 +122,7 @@ export function ReportParagraph({
   }
 
   const handleSentenceClick = (e, key) => {
+    if (e.altKey) return
     const sel = typeof window !== 'undefined' && window.getSelection ? window.getSelection() : null
     if (sel && String(sel).trim()) return
     if (e.target && e.target.closest && e.target.closest('.eg-rword')) return

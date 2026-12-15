@@ -4,23 +4,26 @@ import { stopTts } from '#client/core/tts.js'
 import { bounceButton } from '#client/components/motion.js'
 import { SpeakButton } from '#client/components/SpeakButton.jsx'
 import { groupSegmentsBySentence, segmentReportParagraphs } from './reportHighlight.js'
-import { useReportWordPopover } from './useReportWordPopover.js'
-import { ReportWordPopover } from './ReportWordPopover.jsx'
 import { ReportParagraph } from './ReportParagraph.jsx'
 import { ReportPractice } from './ReportPractice.jsx'
 
-export function ReportView({ report, loading, enriching, enrichError, error, onRefresh, onRetryEnrich }) {
+export function ReportView({
+  report,
+  loading,
+  enriching,
+  enrichError,
+  error,
+  activeTermId = null,
+  onWordLookup,
+  onRefresh,
+  onRetryEnrich,
+}) {
   // Progressive reveals: 'g<p>' = paragraph gist, 's<n>' = sentence n translation + inline structure cues.
   const [reveal, setReveal] = useState({})
   // On-demand sentence explanations: { [key]: { open, loading, data, error } }
   const [explains, setExplains] = useState({})
   const reportRef = useRef(null)
   const reportGenRef = useRef(0)
-
-  const { active, popPos, popRef, termRefs, cancelClose, closePopover, termHandlers } = useReportWordPopover({
-    report,
-    reportRef,
-  })
 
   const reportKey = report
     ? report.id || `${report.date || ''}|${report.title || ''}|${report.body || ''}`
@@ -174,11 +177,28 @@ export function ReportView({ report, loading, enriching, enrichError, error, onR
     ? '中文译文、段意与翻译小题生成中…'
     : structure
       ? revealedCount
-        ? `已看 ${revealedCount}/${structure.revealable} 句译文 · 点「为什么？」看语法与译法讲解`
-        : '读不懂时点句子看译文，点「段意」看段落大意'
-      : matchedCount
-        ? '标黄词可悬停或点击查译，可随时换一篇'
-        : '按当前内容方向生成，可随时换一篇'
+        ? `已看 ${revealedCount}/${structure.revealable} 句译文 · 划词或按住 Option/Alt 单击可查义`
+        : '划词或按住 Option/Alt 单击可查义，点句子看译文'
+      : '划词或按住 Option/Alt 单击可查义'
+
+  const handleWordClick = useCallback(
+    (e, seg) => {
+      if (!onWordLookup || !seg || !seg.text) return
+      e.stopPropagation()
+      const target = e.currentTarget
+      const anchorRect = target && typeof target.getBoundingClientRect === 'function' ? target.getBoundingClientRect() : null
+      const sentEl = target && typeof target.closest === 'function' ? target.closest('.eg-rsent, .eg-rp') : null
+      const rawContext = sentEl ? String(sentEl.textContent || '').replace(/\s+/g, ' ').trim() : ''
+      onWordLookup({
+        text: seg.text,
+        context: rawContext,
+        anchorRect,
+        trigger: 'report-mark',
+        highlightItem: seg.item || null,
+      })
+    },
+    [onWordLookup],
+  )
 
   return (
     <div className="eg-report" ref={reportRef} data-nodrag="true">
@@ -253,22 +273,13 @@ export function ReportView({ report, loading, enriching, enrichError, error, onR
           enriching={enriching}
           reveal={reveal}
           explains={explains}
-          activeTermId={active ? active.id : null}
-          termRefs={termRefs}
+          activeTermId={activeTermId}
           onToggleGist={toggleGist}
           onToggleSentence={toggleSentence}
           onExplainToggle={handleExplainToggle}
-          termHandlers={termHandlers}
+          onWordClick={handleWordClick}
         />
       ))}
-      <ReportWordPopover
-        active={active}
-        popPos={popPos}
-        popRef={popRef}
-        onCancelClose={cancelClose}
-        onLeave={termHandlers.onLeave}
-        onClose={closePopover}
-      />
       <ReportPractice
         report={report}
         questions={questions}
