@@ -14,8 +14,12 @@ export function resolveWordFocusIndex(cells) {
  * Returns true when focus succeeded (and matches document.activeElement when available).
  */
 export function focusWordInput(inputRefs, cells, doc = typeof document !== 'undefined' ? document : null) {
-  const idx = resolveWordFocusIndex(cells)
+  let idx = resolveWordFocusIndex(cells)
   if (idx < 0 || !Array.isArray(inputRefs)) return false
+  // 填完再回到补写页时，末尾可能是给定字母，回退到最后可编辑的一格。
+  if (cells[idx]) {
+    while (idx > 0 && inputRefs[idx]?.disabled) idx--
+  }
   const el = inputRefs[idx]
   if (!el || el.disabled || el.isConnected === false || typeof el.focus !== 'function') return false
   try {

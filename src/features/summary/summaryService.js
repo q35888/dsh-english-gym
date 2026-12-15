@@ -42,6 +42,7 @@ function formatSummary({
       correct: wordCorrect,
       accuracy: wordAnswered ? Math.round((wordCorrect / wordAnswered) * 100) : 0,
       firstLetterHint: normSettings.wordFirstLetterHint,
+      autoExpandMorpheme: normSettings.wordAutoExpandMorpheme,
     },
     wordBankSize: bankCount,
     wordBank: { id: (bank && bank.id) || 'builtin', name: (bank && bank.name) || '单词', count: bankCount },

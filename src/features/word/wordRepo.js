@@ -280,6 +280,18 @@ export function getPendingWord(dir, id) {
   return row ? safeJsonParse(row.payload_json, null) : null
 }
 
+// 引导完成的词仍是未判分的题，沿用原有的十题缓存和清理规则。
+export function listGuidedWords(dir, bankId, guidedId) {
+  const rows = getDb(dir)
+    .prepare("SELECT item_uuid, payload_json FROM pending_items WHERE kind = 'word' ORDER BY id ASC")
+    .all()
+  return rows.flatMap(({ item_uuid: id, payload_json }) => {
+    const p = safeJsonParse(payload_json, null)
+    if (!p?.studyCard || p.bankId !== bankId || p.checked || p.hadMiss || (!p.guided && id !== guidedId)) return []
+    return [{ id, pending: p }]
+  })
+}
+
 export function savePendingWord(dir, id, payload) {
   if (!id || !payload || typeof payload !== 'object') return
   const db = getDb(dir)

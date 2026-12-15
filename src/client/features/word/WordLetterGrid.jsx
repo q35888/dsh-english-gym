@@ -2,6 +2,8 @@ import React from 'react'
 
 export function WordLetterGrid({
   cells,
+  given,
+  hints,
   answered,
   ok,
   reference,
@@ -21,8 +23,9 @@ export function WordLetterGrid({
       style={{ gap: letterGap }}
     >
       {cells.map((ch, i) => {
-        const hint = !answered && i === 0 && firstLetterHint ? firstLetterHint : ''
-        let cls = 'eg-letter'
+        const fixed = Boolean(given?.[i])
+        const hint = hints?.[i] || (!answered && i === 0 ? firstLetterHint : '')
+        let cls = fixed ? 'eg-letter is-given' : 'eg-letter'
         if (answered) {
           if (ok) {
             cls += ' ok'
@@ -52,8 +55,8 @@ export function WordLetterGrid({
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
-            disabled={answered || busy}
-            aria-label={hint ? `第 1 个字母（首字母提示：${hint}）` : '第 ' + (i + 1) + ' 个字母'}
+            disabled={fixed || answered || busy}
+            aria-label={hint ? `第 ${i + 1} 个字母（提示：${hint}）` : '第 ' + (i + 1) + ' 个字母'}
             onChange={(e) => onSetCell(i, e.target.value)}
             onKeyDown={(e) => onKey(i, e)}
           />

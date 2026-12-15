@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { HttpError } from '#core/errors.js'
+import { wordAnswerContents, wordOpeningContent } from '#shared/wordSpeech.js'
 import { normalizeTtsAccent, normalizeTtsRate } from '#features/settings/settingsService.js'
 import { getPendingWord } from '#features/word/wordRepo.js'
 
@@ -159,14 +160,14 @@ function pruneCacheDir(cacheDir) {
   }
 }
 
-async function synthesizeWithEdgeTts({ text, accent, rate, tmpPath, edgeBin, publish }) {
+async function synthesizeWithEdgeTts({ text, accent, rate, tmpPath, edgeBin, publish, signal }) {
   const voice = EDGE_VOICES[accent] || EDGE_VOICES.us
   const rateArg = EDGE_RATES[rate] || EDGE_RATES.normal
   try {
     await execFileAsync(
       edgeBin,
       ['--voice', voice, `--rate=${rateArg}`, '--text', text, '--write-media', tmpPath],
-      { timeout: EDGE_TIMEOUT_MS, maxBuffer: 1024 * 1024 },
+      { timeout: EDGE_TIMEOUT_MS, maxBuffer: 1024 * 1024, signal },
     )
     const buf = fs.readFileSync(tmpPath)
     if (!buf || buf.length < 128) {
@@ -215,6 +216,25 @@ async function synthesizeWithMacSay({ text, accent, rate, sayBin, afconvertBin }
   }
 }
 
+// 只准备可能自动播放的原文。按实际播放顺序去重，缺例句时跟读退回单词。
+function wordClips({ entry, studyCard }, settings) {
+  const { ttsAccent: accent, ttsRate: rate } = settings
+  const opening = wordOpeningContent(settings.ttsAutoWord, settings.ttsWordContent, studyCard)
+  const contents = [opening, ...wordAnswerContents(settings, true, entry.example)]
+  const clips = new Map()
+  for (const content of contents) {
+    if (!content) continue
+    try {
+      const sentence = content === 'sentence' && sanitizeTtsText(entry.example)
+      const text = sentence || sanitizeTtsText(entry.word)
+      if (text) clips.set(buildTtsCacheKey(text, accent, rate), { text, accent, rate })
+    } catch {
+      // 导入的超长例句单独跳过，不影响单词和出题。
+    }
+  }
+  return clips
+}
+
 /**
  * 创建语音朗读服务：优先读取磁盘缓存，未命中时调用 edge-tts 生成神经语音并落盘，
  * 断网或超时自动降级至 macOS 原生 say。
@@ -222,6 +242,7 @@ async function synthesizeWithMacSay({ text, accent, rate, sayBin, afconvertBin }
 export function createTtsService({ dir, getSettings = null, edgeTtsBin = null, sayBin = null, afconvertBin = null }) {
   const cacheDir = path.join(dir, 'tts-cache')
   let inflight = new Map()
+  let wordPlan = null
   const activeTempFiles = new Set()
   const resolvedEdgeBin = edgeTtsBin !== null ? edgeTtsBin : findEdgeTtsBin()
   const resolvedSayBin = sayBin !== null ? sayBin : findSayBin()
@@ -242,7 +263,7 @@ export function createTtsService({ dir, getSettings = null, edgeTtsBin = null, s
     return sanitizeTtsText(params.text)
   }
 
-  async function synthesize(params = {}) {
+  async function synthesize(params = {}, background = false) {
     const prefs = typeof getSettings === 'function' ? getSettings() || {} : {}
     if (prefs.ttsEnabled === false) throw new HttpError(403, '语音朗读已关闭')
     const accent = normalizeTtsAccent(params.accent, prefs.ttsAccent || 'us')
@@ -272,28 +293,34 @@ export function createTtsService({ dir, getSettings = null, edgeTtsBin = null, s
       /* cache miss */
     }
 
-    // 同一音频并发请求去重，避免重复拉起子进程
-    if (inflight.has(key)) {
-      return inflight.get(key)
+    // 前台接手正在预热的音频后，换预热计划不能杀掉它。
+    const existing = inflight.get(key)
+    if (existing) {
+      if (!background) existing.warmController = null
+      return existing.task
     }
 
     const generation = inflight
-    const task = (async () => {
+    const controller = background ? new AbortController() : null
+    const job = { warmController: controller }
+    job.task = (async () => {
       if (resolvedEdgeBin) {
         const tmpPath = `${cachedPath}.${randomUUID()}.tmp`
         activeTempFiles.add(tmpPath)
         try {
           const res = await synthesizeWithEdgeTts({
-            text, accent, rate, tmpPath, edgeBin: resolvedEdgeBin,
+            text, accent, rate, tmpPath, edgeBin: resolvedEdgeBin, signal: controller?.signal,
             publish(file) {
               // 已清理的旧请求仍可交付本次音频，但不能重新填充缓存。
-              if (generation !== inflight) return
+              if (generation !== inflight || controller?.signal.aborted) return
               fs.renameSync(file, cachedPath)
               pruneCacheDir(cacheDir)
             },
           })
           return { ...res, key, accent, rate }
         } catch {
+          // 系统声音不进磁盘缓存，只在有前台听众时回退。
+          if (job.warmController) return null
           // execFile 的错误消息含参数和 stderr，可能有完整朗读文本。
           console.warn('[english-gym] edge-tts failed, falling back to local say')
         } finally {
@@ -314,12 +341,43 @@ export function createTtsService({ dir, getSettings = null, edgeTtsBin = null, s
       }
     })()
 
-    generation.set(key, task)
+    generation.set(key, job)
     try {
-      return await task
+      return await job.task
     } finally {
-      generation.delete(key)
+      if (generation.get(key) === job) generation.delete(key)
     }
+  }
+
+  function prepareWord(plan) {
+    if (!resolvedEdgeBin) return
+    wordPlan = plan
+    const current = plan ? wordClips(plan, plan.settings) : new Map()
+    // 快速切到 B 时保留它已经开始的合成，只撤销无人接手的过时任务。
+    for (const [key, job] of inflight) {
+      if (!job.warmController || current.has(key)) continue
+      inflight.delete(key)
+      job.warmController.abort()
+    }
+    if (!plan) return
+    setImmediate(async () => {
+      try {
+        if (wordPlan !== plan) return
+        await Promise.allSettled(Array.from(current.values(), (clip) => synthesize(clip, true)))
+        if (wordPlan !== plan) return
+        const next = plan.next()
+        if (!next) return
+        // 本题先行，下一题只用一个后台合成槽位。点播不进这条队列。
+        for (const clip of wordClips(next, plan.settings).values()) {
+          if (wordPlan !== plan) break
+          await synthesize(clip, true)
+        }
+      } catch {
+        // 预选或预热失败不影响正式出题和朗读。
+      } finally {
+        if (wordPlan === plan) wordPlan = null
+      }
+    })
   }
 
   function getCacheStats() {
@@ -340,6 +398,7 @@ export function createTtsService({ dir, getSettings = null, edgeTtsBin = null, s
   }
 
   function clearCache() {
+    prepareWord(null)
     inflight = new Map()
     let removedFiles = 0
     let removedBytes = 0
@@ -365,5 +424,5 @@ export function createTtsService({ dir, getSettings = null, edgeTtsBin = null, s
     return { ok: true, removedFiles, removedBytes }
   }
 
-  return { synthesize, getCacheStats, clearCache, cacheDir }
+  return { synthesize, prepareWord, getCacheStats, clearCache, cacheDir }
 }

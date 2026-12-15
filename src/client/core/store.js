@@ -28,6 +28,7 @@ export const store = {
     rev: 0,
   },
   settings: { ...DEFAULT_SETTINGS },
+  ttsReady: false,
   burst: 0,
   dataRev: 0,
   wordBankRev: 0,
@@ -98,7 +99,11 @@ export const store = {
         wordFirstLetterHint: s.word.firstLetterHint,
       }
     }
+    if (typeof s?.word?.autoExpandMorpheme === 'boolean') {
+      this.settings = { ...this.settings, wordAutoExpandMorpheme: s.word.autoExpandMorpheme }
+    }
     if (s && s.tts && typeof s.tts === 'object') {
+      if (typeof s.tts.enabled === 'boolean' && typeof s.tts.onCorrect === 'boolean') this.ttsReady = true
       this.settings = {
         ...this.settings,
         ttsEnabled: s.tts.enabled !== false,
@@ -171,6 +176,7 @@ export const store = {
   },
   setSettings(s) {
     if (s && typeof s === 'object') {
+      if (typeof s.ttsEnabled === 'boolean' && typeof s.ttsOnCorrect === 'boolean') this.ttsReady = true
       this.settings = { ...this.settings, ...s }
       this.emit()
     }

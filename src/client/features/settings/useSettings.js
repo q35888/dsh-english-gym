@@ -128,6 +128,8 @@ export function useSettings({ onTopicChange, onPhraseConfigChange, onReportConfi
         'liveCoach',
         'liveCoachMode',
         'wordFirstLetterHint',
+        'wordAutoExpandMorpheme',
+        'wordLearningMode',
         'ttsEnabled',
         'ttsAccent',
         'ttsRate',
@@ -189,6 +191,7 @@ export function useSettings({ onTopicChange, onPhraseConfigChange, onReportConfi
             setData(result)
             store.setSettings(result.settings)
           }
+          if (patch?.wordLearningMode && baseSettings?.wordLearningMode !== patch.wordLearningMode) store.notifyWordBankChanged()
           if (changeScope === true || changeScope === 'topic') {
             if (typeof onTopicChange === 'function') onTopicChange()
           } else if (changeScope === 'phrase') {

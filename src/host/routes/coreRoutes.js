@@ -4,7 +4,7 @@ import { executeCleanup, previewCleanup } from '#features/maintenance/maintenanc
 import { listLearningModels, validateLearningModel } from '#features/settings/settingsModels.js'
 import { readBody, sendJson } from '#host/http.js'
 
-export function createCoreRoutes({ ctx, conf, dir, settings, coach, weekly, getSummary }) {
+export function createCoreRoutes({ ctx, conf, dir, settings, coach, weekly, word, getSummary }) {
   return [
     {
       method: 'GET',
@@ -76,6 +76,7 @@ export function createCoreRoutes({ ctx, conf, dir, settings, coach, weekly, getS
           }
         }
         const updated = settings.update(body || {})
+        word.onSettingsChange(prevSettings, updated.settings)
         if (
           updated.settings.liveCoach !== prevSettings.liveCoach ||
           updated.settings.liveCoachMode !== prevSettings.liveCoachMode

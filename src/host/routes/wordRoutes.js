@@ -47,7 +47,7 @@ export function createWordRoutes({ word, getSummary }) {
       path: '/word/next',
       handler: async ({ req, res }) => {
         const body = await readBody(req)
-        return sendJson(res, 200, word.nextWord({ mode: body && body.mode }))
+        return sendJson(res, 200, word.nextWord({ mode: body?.mode, learning: body?.learning, guidedId: body?.guidedId }))
       },
     },
     {

@@ -73,6 +73,12 @@ export const TTS_WORD_CONTENT = [
   { id: 'sentence', label: '读整句' },
 ]
 
+export const WORD_LEARNING_MODES = [
+  { id: 'progressive', label: '循序渐进', detail: '先看新词，补全字母，隔两题再默写。' },
+  { id: 'preview', label: '先学后练', detail: '看完新词，立即默写。' },
+  { id: 'test', label: '直接测试', detail: '不看学习卡，直接拼写。' },
+]
+
 export const MAX_BANK_RETRIES = 5
 
 export const DEFAULT_SETTINGS = {
@@ -90,6 +96,8 @@ export const DEFAULT_SETTINGS = {
   liveCoachMode: 'both',
   weeklyReport: false,
   wordFirstLetterHint: false,
+  wordAutoExpandMorpheme: false,
+  wordLearningMode: 'progressive',
   ttsEnabled: true,
   ttsAccent: 'us',
   ttsRate: 'normal',

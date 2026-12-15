@@ -42,10 +42,10 @@ export function createEnglishGym(ctx, rawConfig) {
   const getReasoningEffort = () => settings.getReasoningEffort()
 
   const phrase = createPhraseService({ ctx, conf, dir, getTopic, getReasoningEffort })
-  const word = createWordService({ ctx, conf, dir, getReasoningEffort })
+  const tts = createTtsService({ dir, getSettings: () => settings.get().settings })
+  const word = createWordService({ ctx, conf, dir, getReasoningEffort, prepareSpeech: tts.prepareWord })
   const report = createReportService({ ctx, conf, dir, getTopic, getReportLevel, getReasoningEffort })
   const weekly = createWeeklyService({ ctx, conf, dir, getReasoningEffort })
-  const tts = createTtsService({ dir, getSettings: () => settings.get().settings })
   const coach = createCoachService({
     ctx,
     conf,
@@ -68,7 +68,7 @@ export function createEnglishGym(ctx, rawConfig) {
     ctx,
     apiPrefix: API_PREFIX,
     routes: [
-      ...createCoreRoutes({ ctx, conf, dir, settings, coach, weekly, getSummary }),
+      ...createCoreRoutes({ ctx, conf, dir, settings, coach, weekly, word, getSummary }),
       ...createPhraseRoutes({ phrase, getSummary }),
       ...createWordRoutes({ word, getSummary }),
       ...createReportRoutes({ report }),
@@ -106,6 +106,7 @@ export function createEnglishGym(ctx, rawConfig) {
       weeklySseHub.close()
       coach.stopWatcher()
       weekly.close()
+      word.clearQuestion()
       closeDb(dir)
     },
   }

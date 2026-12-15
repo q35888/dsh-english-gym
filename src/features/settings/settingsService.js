@@ -4,6 +4,7 @@ import {
   FSRS_RETENTIONS,
   LIVE_COACH_MODES,
   MAX_BANK_RETRIES,
+  WORD_LEARNING_MODES,
   PHONETIC_MODES,
   REASONING_EFFORTS,
   REPORT_LEVELS,
@@ -151,6 +152,9 @@ export function normalizeSettings(raw, fallbackLevel) {
     liveCoachMode: normalizeLiveCoachMode(source.liveCoachMode, DEFAULT_SETTINGS.liveCoachMode),
     weeklyReport: source.weeklyReport === true,
     wordFirstLetterHint: source.wordFirstLetterHint === true,
+    wordAutoExpandMorpheme: source.wordAutoExpandMorpheme === true,
+    wordLearningMode: WORD_LEARNING_MODES.some((m) => m.id === source.wordLearningMode)
+      ? source.wordLearningMode : DEFAULT_SETTINGS.wordLearningMode,
     ttsEnabled: source.ttsEnabled !== false,
     ttsAccent: normalizeTtsAccent(source.ttsAccent, DEFAULT_SETTINGS.ttsAccent),
     ttsRate: normalizeTtsRate(source.ttsRate, DEFAULT_SETTINGS.ttsRate),
@@ -229,6 +233,8 @@ export function createSettingsService({ dir, conf }) {
     }
     if (typeof body.weeklyReport === 'boolean') next.weeklyReport = body.weeklyReport
     if (typeof body.wordFirstLetterHint === 'boolean') next.wordFirstLetterHint = body.wordFirstLetterHint
+    if (typeof body.wordAutoExpandMorpheme === 'boolean') next.wordAutoExpandMorpheme = body.wordAutoExpandMorpheme
+    if (WORD_LEARNING_MODES.some((m) => m.id === body.wordLearningMode)) next.wordLearningMode = body.wordLearningMode
     if (typeof body.ttsEnabled === 'boolean') next.ttsEnabled = body.ttsEnabled
     if (body.ttsAccent !== undefined) next.ttsAccent = normalizeTtsAccent(body.ttsAccent, next.ttsAccent)
     if (body.ttsRate !== undefined) next.ttsRate = normalizeTtsRate(body.ttsRate, next.ttsRate)

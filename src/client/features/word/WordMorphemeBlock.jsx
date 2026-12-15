@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '#client/core/api.js'
+import { useSharedSelector } from '#client/core/store.js'
 
 const KIND_LABEL = {
   prefix: '前缀',
@@ -37,11 +38,14 @@ function shortWordMeaning(meaning) {
   return first || raw
 }
 
-export function WordMorphemeBlock({ word, meaning, pos, bankId, visible = true, onToggleLayout }) {
+export function WordMorphemeBlock({ word, meaning, pos, bankId, visible = true, initialBreakdown, onToggleLayout }) {
   const key = cacheKeyFor(word, bankId)
-  const [open, setOpen] = useState(false)
+  const autoExpand = useSharedSelector((s) => s.open && s.settings.wordAutoExpandMorpheme === true)
+  // 预热命中时首屏直接展示。重新拆解过的本地结果优先于同一张学习卡的快照。
+  const prepared = initialBreakdown?.morpheme?.wordKey === word?.trim().toLowerCase() ? initialBreakdown : null
+  const [open, setOpen] = useState(() => Boolean(visible && word && autoExpand && (prepared || morphemeCache.has(key))))
   const [loading, setLoading] = useState(false)
-  const [data, setData] = useState(() => morphemeCache.get(key) || null)
+  const [data, setData] = useState(() => morphemeCache.get(key) || prepared || null)
   const [error, setError] = useState('')
   const [selectedAffix, setSelectedAffix] = useState(null)
   const morphAbortRef = useRef(null)
@@ -57,16 +61,6 @@ export function WordMorphemeBlock({ word, meaning, pos, bankId, visible = true, 
       familyAbortRef.current = null
     }
   }, [])
-
-  useEffect(() => {
-    abortAll()
-    setOpen(false)
-    setLoading(false)
-    setError('')
-    setSelectedAffix(null)
-    setData(morphemeCache.get(key) || null)
-    return abortAll
-  }, [key, visible, abortAll])
 
   useEffect(() => {
     if (typeof onToggleLayout === 'function') onToggleLayout()
@@ -120,14 +114,27 @@ export function WordMorphemeBlock({ word, meaning, pos, bankId, visible = true, 
     [word, meaning, pos, bankId, key],
   )
 
+  useEffect(() => {
+    // 答错后隐藏的答案也会挂载。只在拆解可见时初始化，手动收起后不随请求完成而重开。
+    if (prepared && !morphemeCache.has(key)) setCachedMorpheme(key, prepared)
+    const cached = morphemeCache.get(key) || null
+    const expand = Boolean(visible && word && autoExpand)
+    setOpen(expand)
+    setLoading(false)
+    setError('')
+    setSelectedAffix(null)
+    setData(cached)
+    if (expand && !cached) fetchMorpheme()
+    return abortAll
+  }, [key, visible, word, autoExpand, prepared, abortAll, fetchMorpheme])
+
   const handleToggle = (e) => {
     if (e && e.detail > 0 && e.currentTarget) e.currentTarget.blur()
-    if (loading) return
     if (open) {
       setOpen(false)
       return
     }
-    if (data && data.morpheme) {
+    if (loading || data?.morpheme) {
       setOpen(true)
       return
     }
@@ -236,7 +243,6 @@ export function WordMorphemeBlock({ word, meaning, pos, bankId, visible = true, 
         className="eg-morph-toggle"
         aria-expanded={open ? 'true' : 'false'}
         tabIndex={visible ? undefined : -1}
-        disabled={loading}
         onClick={handleToggle}
       >
         <span className="eg-morph-toggle-left">

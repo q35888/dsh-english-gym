@@ -6,6 +6,7 @@ const MAX_BLOB_CACHE = 80
 const blobCache = new Map()
 const listeners = new Set()
 
+let sentenceJob = null
 let activeAbort = null
 let activeSeq = 0
 let state = { activeKey: '', status: 'idle', error: '' }
@@ -70,7 +71,30 @@ function setCachedBlobUrl(cacheKey, url) {
   blobCache.set(cacheKey, url)
 }
 
+/** 一次只准备当前题的例句。提交会打断听写，但不应取消同题的合成。 */
+export function prefetchWordSentence(wordId, accent, rate) {
+  if (!wordId || store.settings.ttsEnabled === false) return
+  const params = { wordId, content: 'sentence', accent, rate }
+  const key = cacheKeyFor(params)
+  sentenceJob?.cancel()
+  if (blobCache.has(key)) return
+  const ac = new AbortController()
+  function cancel() {
+    if (sentenceJob !== job) return
+    sentenceJob = null
+    ac.abort()
+  }
+  const job = { key, cancel }
+  sentenceJob = job
+  // 失败由正式朗读时重试，后台不占用播放器，也不向用户报错。
+  job.ready = fetchAudioUrl({ ...params, signal: ac.signal }).catch(() => '').finally(() => {
+    if (sentenceJob === job) sentenceJob = null
+  })
+  return cancel
+}
+
 export function clearTtsMemoryCache() {
+  sentenceJob?.cancel()
   for (const url of blobCache.values()) {
     try {
       if (url && typeof URL !== 'undefined') URL.revokeObjectURL(url)
@@ -81,7 +105,7 @@ export function clearTtsMemoryCache() {
   blobCache.clear()
 }
 
-/** 同一个取消信号终止下载、预取和媒体等待。 */
+/** 只停止前台播放及其分段下载，单词例句由题卡单独取消。 */
 export function stopTts() {
   activeSeq += 1
   if (activeAbort) {
@@ -99,7 +123,8 @@ async function fetchAudioUrl({ text, wordId, content, accent, rate, signal }) {
   if (hit) return hit
 
   const payload = { accent, rate }
-  if (wordId) {
+  // 揭晓后的题号只用于匹配缓存，服务器可能已删题。
+  if (wordId && !text) {
     payload.wordId = wordId
     if (content === 'sentence') payload.content = content
   } else payload.text = text
@@ -205,14 +230,11 @@ export async function playTts({
   setState({ activeKey: itemKey, status: 'loading', error: '' })
 
   try {
-    const url = await fetchAudioUrl({
-      text: cleanText,
-      wordId: cleanWordId,
-      content,
-      accent: effAccent,
-      rate: effRate,
-      signal: ac.signal,
-    })
+    const params = { text: cleanText, wordId: cleanWordId, content, accent: effAccent, rate: effRate }
+    // 快答或出题听整句时，共用正在下载的录音。等待期间切题，不再发起重试。
+    const prepared = sentenceJob?.key === cacheKeyFor(params) ? await sentenceJob.ready : ''
+    if (seq !== activeSeq || ac.signal.aborted) return false
+    const url = prepared || await fetchAudioUrl({ ...params, signal: ac.signal })
     if (seq !== activeSeq || ac.signal.aborted) return false
     const completed = await playBlobUrl(url, ac.signal, itemKey)
     if (!completed || seq !== activeSeq) return false

@@ -29,6 +29,8 @@ export function WordExampleBlock({ example, exampleZh, word, highlight, itemId }
               <SpeakButton
                 className="eg-eg-spk"
                 speakKey={'word-eg-' + itemId}
+                wordId={itemId}
+                content="sentence"
                 text={en}
                 variant="mini"
                 title="朗读例句"

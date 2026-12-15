@@ -4,7 +4,7 @@ import { SpeakButton } from '#client/components/SpeakButton.jsx'
 import { SwitchRow } from '#client/components/SwitchRow.jsx'
 import { formatDshStatusLabel, formatScheduleLabel } from '#client/core/format.js'
 import { stopTts } from '#client/core/tts.js'
-import { TTS_WORD_CONTENT } from '#shared/constants.js'
+import { TTS_WORD_CONTENT, WORD_LEARNING_MODES } from '#shared/constants.js'
 import { SettingsLearningModel } from './SettingsLearningModel.jsx'
 
 export function SettingsPracticeSection({
@@ -81,11 +81,28 @@ export function SettingsPracticeSection({
           onToggle={() => onSave({ confetti: !settings.confetti }, false)}
         />
 
+        <div className="eg-setting-row">
+          <div className="eg-setting-title">单词学习方式</div>
+          <SegmentedChoice
+            className="eg-phonetic-mode-list"
+            items={WORD_LEARNING_MODES}
+            value={settings.wordLearningMode || 'progressive'}
+            onSelect={(value) => value !== settings.wordLearningMode && onSave({ wordLearningMode: value }, false)}
+          />
+        </div>
+
         <SwitchRow
           title="单词首字母提醒"
           desc="默认关闭。开启后，单词训练的第一个字母格会以浅色提示该词的首字母（仍需完整拼写）。"
           checked={Boolean(settings.wordFirstLetterHint)}
           onToggle={() => onSave({ wordFirstLetterHint: !settings.wordFirstLetterHint }, false)}
+        />
+
+        <SwitchRow
+          title="自动展开构词拆解"
+          desc="提前准备下一词，缺少拆解时调用学习模型。"
+          checked={settings.wordAutoExpandMorpheme === true}
+          onToggle={() => onSave({ wordAutoExpandMorpheme: !settings.wordAutoExpandMorpheme }, false)}
         />
 
         <div className="eg-setting-row">
@@ -131,7 +148,7 @@ export function SettingsPracticeSection({
 
         <SwitchRow
           title="语音朗读"
-          desc="未缓存的文字由微软在线合成语音。断网时尝试系统声音，关闭后不再朗读。"
+          desc="自动朗读会提前准备下一词的音频。未缓存的词句由微软在线合成，失败时尝试系统声音。"
           ariaLabel="语音朗读"
           checked={ttsOn}
           onToggle={() => {
