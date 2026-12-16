@@ -1,9 +1,8 @@
 [
-  "docs/screenshots/word-training.png",
-  "docs/screenshots/phrase-training.png",
-  "docs/screenshots/phrase-analysis.webp",
-  "docs/screenshots/report.png",
-  "docs/screenshots/settings.png",
-  "docs/screenshots/dashboard.png",
-  "docs/screenshots/weekly-report.webp"
+  "assets/screenshots/word.png",
+  "assets/screenshots/phrase-chunk.png",
+  "assets/screenshots/phrase-translate.png",
+  "assets/screenshots/report.png",
+  "assets/screenshots/coach.png",
+  "assets/screenshots/dashboard.png"
 ]

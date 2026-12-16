@@ -14,16 +14,16 @@
   "devDependencies": {
     "esbuild": "^0.25.0"
   },
-  "description": "English Gym — a lightweight, in-DSH English practice widget: phrase translation + static/custom word-bank spelling drill + daily report with selectable content directions.",
+  "description": "英语健身房 Z（基于 KYCOMING/dsh-english-gym 0.9.14 二次增强）— 英美双口音朗读、单词 FSRS 拼写与循序渐进学习、短语语块与语序训练、口语实战伴随、今日精读文章、划词即时查义与独立学习模型。",
   "license": "MIT",
-  "author": "KYCOMING",
-  "homepage": "https://github.com/KYCOMING/dsh-english-gym#readme",
+  "author": "q35888 (based on KYCOMING/dsh-english-gym)",
+  "homepage": "https://github.com/q35888/dsh-english-gym-z#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/KYCOMING/dsh-english-gym.git"
+    "url": "git+https://github.com/q35888/dsh-english-gym-z.git"
   },
   "bugs": {
-    "url": "https://github.com/KYCOMING/dsh-english-gym/issues"
+    "url": "https://github.com/q35888/dsh-english-gym-z/issues"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",
@@ -63,7 +63,9 @@
     "cordis.patch.yml",
     "README.md",
     "LICENSE",
-    "THIRD-PARTY-NOTICES.md"
+    "THIRD-PARTY-NOTICES.md",
+    "assets",
+    "screenshots.json"
   ],
   "dsh": {
     "bundle": {
@@ -76,5 +78,8 @@
         "@deepseek-ai/dsh-client-ui-conversation"
       ]
     }
-  }
+  },
+  "contributors": [
+    "KYCOMING"
+  ]
 }
