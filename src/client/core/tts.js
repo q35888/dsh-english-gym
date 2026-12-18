@@ -3,6 +3,7 @@ import { API } from './api.js'
 import { store } from './store.js'
 
 const MAX_BLOB_CACHE = 80
+const ERROR_DISPLAY_MS = 3500
 const blobCache = new Map()
 const listeners = new Set()
 
@@ -156,6 +157,19 @@ async function fetchAudioUrl({ text, wordId, content, accent, rate, signal }) {
   return url
 }
 
+function normalizePlayError(err) {
+  const name = String(err?.name || '')
+  const msg = String(err?.message || '')
+  if (name === 'NotAllowedError' || /user didn't interact|autoplay/i.test(msg)) {
+    return new Error('浏览器拦截了自动播放，请先点击页面后再试听')
+  }
+  if (name === 'NotSupportedError') {
+    return new Error('当前浏览器不支持该音频格式')
+  }
+  if (err && typeof err === 'object' && msg) return err
+  return err instanceof Error ? err : new Error('音频播放失败')
+}
+
 function playBlobUrl(url, signal, key) {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return resolve(false)
@@ -164,11 +178,19 @@ function playBlobUrl(url, signal, key) {
     // 旧 play() 的回调或媒体事件只能触及旧实例，不能影响后来点播的语音。
     const audio = new Audio()
     let settled = false
+    function releaseMedia() {
+      try {
+        if (typeof audio.removeAttribute === 'function') audio.removeAttribute('src')
+      } catch {
+        /* ignore */
+      }
+    }
     function finish(completed, error) {
       if (settled) return
       settled = true
       signal.removeEventListener('abort', onAbort)
       audio.onended = audio.onerror = null
+      releaseMedia()
       if (error) reject(error)
       else resolve(completed)
     }
@@ -185,10 +207,10 @@ function playBlobUrl(url, signal, key) {
         () => {
           if (!settled) setState({ activeKey: key, status: 'playing', error: '' })
         },
-        (err) => finish(false, err || new Error('音频播放失败')),
+        (err) => finish(false, normalizePlayError(err)),
       )
     } catch (err) {
-      finish(false, err)
+      finish(false, normalizePlayError(err))
     }
   })
 }
@@ -249,7 +271,7 @@ export async function playTts({
       if (seq === activeSeq && state.status === 'error') {
         setState({ activeKey: '', status: 'idle', error: '' })
       }
-    }, 1800)
+    }, ERROR_DISPLAY_MS)
     return false
   }
 }
@@ -308,7 +330,7 @@ export async function playTtsSequence({ key, items = [], accent = '', rate = '',
       if (seq === activeSeq && state.status === 'error') {
         setState({ activeKey: '', status: 'idle', error: '' })
       }
-    }, 1800)
+    }, ERROR_DISPLAY_MS)
     return false
   }
 }

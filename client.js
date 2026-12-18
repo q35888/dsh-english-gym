@@ -2504,6 +2504,7 @@ function useScrollFade(ref, deps = [], axis = "y") {
 // src/client/core/tts.js
 var import_react8 = require("react");
 var MAX_BLOB_CACHE = 80;
+var ERROR_DISPLAY_MS = 3500;
 var blobCache = /* @__PURE__ */ new Map();
 var listeners = /* @__PURE__ */ new Set();
 var sentenceJob = null;
@@ -2631,17 +2632,36 @@ async function fetchAudioUrl({ text, wordId, content, accent, rate, signal }) {
   setCachedBlobUrl(cacheKey, url);
   return url;
 }
+function normalizePlayError(err) {
+  const name = String(err?.name || "");
+  const msg = String(err?.message || "");
+  if (name === "NotAllowedError" || /user didn't interact|autoplay/i.test(msg)) {
+    return new Error("浏览器拦截了自动播放，请先点击页面后再试听");
+  }
+  if (name === "NotSupportedError") {
+    return new Error("当前浏览器不支持该音频格式");
+  }
+  if (err && typeof err === "object" && msg) return err;
+  return err instanceof Error ? err : new Error("音频播放失败");
+}
 function playBlobUrl(url, signal, key) {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return resolve(false);
     if (typeof Audio === "undefined") return reject(new Error("当前环境不支持音频播放"));
     const audio = new Audio();
     let settled = false;
+    function releaseMedia() {
+      try {
+        if (typeof audio.removeAttribute === "function") audio.removeAttribute("src");
+      } catch {
+      }
+    }
     function finish(completed, error) {
       if (settled) return;
       settled = true;
       signal.removeEventListener("abort", onAbort);
       audio.onended = audio.onerror = null;
+      releaseMedia();
       if (error) reject(error);
       else resolve(completed);
     }
@@ -2658,10 +2678,10 @@ function playBlobUrl(url, signal, key) {
         () => {
           if (!settled) setState({ activeKey: key, status: "playing", error: "" });
         },
-        (err) => finish(false, err || new Error("音频播放失败"))
+        (err) => finish(false, normalizePlayError(err))
       );
     } catch (err) {
-      finish(false, err);
+      finish(false, normalizePlayError(err));
     }
   });
 }
@@ -2711,7 +2731,7 @@ async function playTts({
       if (seq === activeSeq && state.status === "error") {
         setState({ activeKey: "", status: "idle", error: "" });
       }
-    }, 1800);
+    }, ERROR_DISPLAY_MS);
     return false;
   }
 }
@@ -2758,7 +2778,7 @@ async function playTtsSequence({ key, items = [], accent = "", rate = "", force 
       if (seq === activeSeq && state.status === "error") {
         setState({ activeKey: "", status: "idle", error: "" });
       }
-    }, 1800);
+    }, ERROR_DISPLAY_MS);
     return false;
   }
 }

@@ -32,6 +32,10 @@ function setup({ fail, hold } = {}) {
       return start.promise
     }
     pause() { this.paused = true }
+    removeAttribute(name) {
+      this.removedAttrs = [...(this.removedAttrs || []), name]
+      if (name === 'src') this.src = ''
+    }
   }
   vm.runInNewContext(source, {
     module: mod, require: (name) => { assert.equal(name, 'react'); return {} },
@@ -140,4 +144,28 @@ test('successful article plays every paragraph once and in order', async () => {
   }
   assert.equal(await outcome(task), true)
   assert.equal(player.getTtsState().status, 'idle')
+})
+
+test('autoplay NotAllowedError maps to clear Chinese guidance and releases media src', async () => {
+  const { player, plays } = setup()
+  const task = player.playTts({ key: 'auto', text: 'hello' })
+  await tick()
+  const err = new Error("play() failed because the user didn't interact with the document first")
+  err.name = 'NotAllowedError'
+  plays[0].start.reject(err)
+  assert.equal(await outcome(task), false)
+  assert.equal(player.getTtsState().status, 'error')
+  assert.match(player.getTtsState().error, /自动播放/)
+  assert.ok(plays[0].audio.removedAttrs.includes('src'))
+})
+
+test('completed playback releases media element src', async () => {
+  const { player, plays } = setup()
+  const task = player.playTts({ key: 'done', text: 'world' })
+  await tick()
+  plays[0].start.resolve()
+  await tick()
+  plays[0].audio.onended()
+  assert.equal(await outcome(task), true)
+  assert.ok(plays[0].audio.removedAttrs.includes('src'))
 })

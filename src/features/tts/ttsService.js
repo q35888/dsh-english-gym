@@ -1,21 +1,26 @@
-import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { promisify } from 'node:util'
 import { HttpError } from '#core/errors.js'
 import { wordAnswerContents, wordOpeningContent } from '#shared/wordSpeech.js'
 import { normalizeTtsAccent, normalizeTtsRate } from '#features/settings/settingsService.js'
 import { getPendingWord } from '#features/word/wordRepo.js'
-
-const execFileAsync = promisify(execFile)
+import { synthesizeWithNativeEdge } from './ttsEdgeClient.js'
+import {
+  execCliFile,
+  findAfconvertBin,
+  findEdgeTtsBin,
+  findPowerShellBin,
+  findSayBin,
+  resolveExecutable,
+  synthesizeWithMacSay,
+  synthesizeWithWindowsSpeech,
+} from './ttsLocalSpeech.js'
 
 const MAX_TEXT_CHARS = 1200
 const MAX_CACHE_FILES = 800
 const MAX_CACHE_BYTES = 50 * 1024 * 1024
-const EDGE_TIMEOUT_MS = 10_000
-const SAY_TIMEOUT_MS = 10_000
 const CACHE_VERSION = 'v1'
 
 const EDGE_VOICES = {
@@ -27,17 +32,6 @@ const EDGE_RATES = {
   slow: '-20%',
   normal: '+0%',
   fast: '+15%',
-}
-
-const SAY_VOICES = {
-  us: 'Samantha',
-  uk: 'Daniel',
-}
-
-const SAY_RATES = {
-  slow: '125',
-  normal: '175',
-  fast: '205',
 }
 
 /** 清理用于朗读的英文文本：去除重读星号与多余空白并限制长度。 */
@@ -60,42 +54,6 @@ export function buildTtsCacheKey(text, accent, rate) {
     .update(`${CACHE_VERSION}|${accent}|${rate}|${text}`)
     .digest('hex')
     .slice(0, 24)
-}
-
-function resolveExecutable(candidates) {
-  for (const candidate of candidates) {
-    if (!candidate) continue
-    if (candidate.includes('/')) {
-      try {
-        fs.accessSync(candidate, fs.constants.X_OK)
-        return candidate
-      } catch {
-        /* 尝试下一候选路径 */
-      }
-    } else {
-      return candidate
-    }
-  }
-  return ''
-}
-
-function findEdgeTtsBin() {
-  const home = os.homedir()
-  return resolveExecutable([
-    process.env.EDGE_TTS_BIN,
-    path.join(home, '.local/bin/edge-tts'),
-    '/opt/homebrew/bin/edge-tts',
-    '/usr/local/bin/edge-tts',
-    'edge-tts',
-  ])
-}
-
-function findSayBin() {
-  return resolveExecutable(['/usr/bin/say', 'say'])
-}
-
-function findAfconvertBin() {
-  return resolveExecutable(['/usr/bin/afconvert', 'afconvert'])
 }
 
 function ensureDir(dirPath) {
@@ -160,59 +118,61 @@ function pruneCacheDir(cacheDir) {
   }
 }
 
-async function synthesizeWithEdgeTts({ text, accent, rate, tmpPath, edgeBin, publish, signal }) {
+/** 原子落盘缓存；在 Windows 上若重命名遇短暂文件锁，回退复制且不阻断本次音频交付。 */
+function persistCacheFile(tmpPath, cachedPath, cacheDir) {
+  try {
+    fs.renameSync(tmpPath, cachedPath)
+  } catch {
+    try {
+      fs.copyFileSync(tmpPath, cachedPath)
+    } catch {
+      return
+    }
+  }
+  pruneCacheDir(cacheDir)
+}
+
+async function synthesizeWithEdgeCli({
+  text,
+  accent,
+  rate,
+  tmpPath,
+  edgeBin,
+  publish,
+  signal,
+  generation,
+  inflightRef,
+}) {
   const voice = EDGE_VOICES[accent] || EDGE_VOICES.us
   const rateArg = EDGE_RATES[rate] || EDGE_RATES.normal
+  const isWinBatch = process.platform === 'win32' && /\.(cmd|bat)$/i.test(edgeBin)
+  const tmpTxtPath = isWinBatch ? `${tmpPath}.txt` : ''
   try {
-    await execFileAsync(
-      edgeBin,
-      ['--voice', voice, `--rate=${rateArg}`, '--text', text, '--write-media', tmpPath],
-      { timeout: EDGE_TIMEOUT_MS, maxBuffer: 1024 * 1024, signal },
-    )
+    if (isWinBatch) {
+      fs.writeFileSync(tmpTxtPath, text, 'utf8')
+      await execCliFile(
+        edgeBin,
+        ['--voice', voice, `--rate=${rateArg}`, '--file', tmpTxtPath, '--write-media', tmpPath],
+        { signal },
+      )
+    } else {
+      await execCliFile(
+        edgeBin,
+        ['--voice', voice, `--rate=${rateArg}`, '--text', text, '--write-media', tmpPath],
+        { signal },
+      )
+    }
     const buf = fs.readFileSync(tmpPath)
     if (!buf || buf.length < 128) {
       throw new Error('edge-tts returned empty audio')
     }
-    publish(tmpPath)
+    if (generation === inflightRef.current && !signal?.aborted) {
+      publish(tmpPath)
+    }
     return { buffer: buf, contentType: 'audio/mpeg', engine: 'edge-tts' }
   } finally {
     fs.rmSync(tmpPath, { force: true })
-  }
-}
-
-async function synthesizeWithMacSay({ text, accent, rate, sayBin, afconvertBin }) {
-  if (!sayBin || process.platform !== 'darwin') {
-    throw new Error('macOS say unavailable')
-  }
-  const voice = SAY_VOICES[accent] || SAY_VOICES.us
-  const rateArg = SAY_RATES[rate] || SAY_RATES.normal
-  const base = path.join(os.tmpdir(), `eg-tts-${randomUUID().slice(0, 10)}`)
-  const aiffPath = `${base}.aiff`
-  const m4aPath = `${base}.m4a`
-  try {
-    await execFileAsync(sayBin, ['-v', voice, '-r', rateArg, '-o', aiffPath, text], {
-      timeout: SAY_TIMEOUT_MS,
-      maxBuffer: 1024 * 1024,
-    })
-    if (afconvertBin) {
-      await execFileAsync(afconvertBin, ['-f', 'm4af', '-d', 'aac', aiffPath, m4aPath], {
-        timeout: SAY_TIMEOUT_MS,
-        maxBuffer: 1024 * 1024,
-      })
-      const buf = fs.readFileSync(m4aPath)
-      if (!buf || buf.length < 128) throw new Error('afconvert returned empty audio')
-      return { buffer: buf, contentType: 'audio/mp4', engine: 'macos-say' }
-    }
-    const buf = fs.readFileSync(aiffPath)
-    return { buffer: buf, contentType: 'audio/aiff', engine: 'macos-say' }
-  } finally {
-    for (const f of [aiffPath, m4aPath]) {
-      try {
-        fs.unlinkSync(f)
-      } catch {
-        /* ignore */
-      }
-    }
+    if (tmpTxtPath) fs.rmSync(tmpTxtPath, { force: true })
   }
 }
 
@@ -236,17 +196,49 @@ function wordClips({ entry, studyCard }, settings) {
 }
 
 /**
- * 创建语音朗读服务：优先读取磁盘缓存，未命中时调用 edge-tts 生成神经语音并落盘，
- * 断网或超时自动降级至 macOS 原生 say。
+ * 创建跨平台语音朗读服务：
+ * 1. 优先命中本地 MP3 缓存；
+ * 2. 在线神经语音默认使用零依赖纯 Node.js Edge ReadAloud 客户端（跨平台开箱即用，支持代理与 403 校准），
+ *    若显式指定 edgeTtsBin 或系统安装了 edge-tts CLI 则按规则兼容/兜底；
+ * 3. 断网或在线合成失败时，前台请求自动回退平台原生离线语音（Windows WinRT/SAPI 或 macOS say），回退音频不落盘。
  */
-export function createTtsService({ dir, getSettings = null, edgeTtsBin = null, sayBin = null, afconvertBin = null }) {
+export function createTtsService({
+  dir,
+  getSettings = null,
+  edgeTtsBin = null,
+  sayBin = null,
+  afconvertBin = null,
+  powershellBin = null,
+  nativeEdgeSynthesize = synthesizeWithNativeEdge,
+  windowsSpeechSynthesize = synthesizeWithWindowsSpeech,
+  macSaySynthesize = synthesizeWithMacSay,
+  edgeCliFinder = findEdgeTtsBin,
+} = {}) {
   const cacheDir = path.join(dir, 'tts-cache')
   let inflight = new Map()
+  const inflightRef = {
+    get current() {
+      return inflight
+    },
+  }
   let wordPlan = null
   const activeTempFiles = new Set()
-  const resolvedEdgeBin = edgeTtsBin !== null ? edgeTtsBin : findEdgeTtsBin()
+
+  // 测试或高级调用方显式传入 edgeTtsBin 时严格按其值决定是否启用 CLI，避免测试意外访问外网。
+  const hasExplicitEdgeBin = edgeTtsBin !== null
+  const resolvedExplicitEdgeBin = hasExplicitEdgeBin ? resolveExecutable([edgeTtsBin]) : ''
   const resolvedSayBin = sayBin !== null ? sayBin : findSayBin()
   const resolvedAfconvertBin = afconvertBin !== null ? afconvertBin : findAfconvertBin()
+  const resolvedPowershellBin = powershellBin !== null ? powershellBin : findPowerShellBin()
+  let lazyFallbackEdgeBin = undefined
+
+  function getFallbackEdgeCli() {
+    if (hasExplicitEdgeBin) return ''
+    if (lazyFallbackEdgeBin === undefined) {
+      lazyFallbackEdgeBin = edgeCliFinder() || ''
+    }
+    return lazyFallbackEdgeBin
+  }
 
   function resolveText(params = {}) {
     if (params.wordId) {
@@ -261,6 +253,137 @@ export function createTtsService({ dir, getSettings = null, edgeTtsBin = null, s
       return sanitizeTtsText(pending.en)
     }
     return sanitizeTtsText(params.text)
+  }
+
+  async function runOnlineTts({ text, accent, rate, cachedPath, generation, controller, isBackground }) {
+    const voice = EDGE_VOICES[accent] || EDGE_VOICES.us
+    const rateArg = EDGE_RATES[rate] || EDGE_RATES.normal
+    const publish = (tmpPath) => {
+      // 已清理的旧请求仍可交付本次音频，但不能重新填充缓存。
+      if (generation !== inflight || controller?.signal.aborted) return
+      persistCacheFile(tmpPath, cachedPath, cacheDir)
+    }
+
+    if (hasExplicitEdgeBin) {
+      if (!resolvedExplicitEdgeBin) throw new Error('explicit edge-tts unavailable')
+      const tmpPath = `${cachedPath}.${randomUUID()}.tmp`
+      activeTempFiles.add(tmpPath)
+      try {
+        return await synthesizeWithEdgeCli({
+          text,
+          accent,
+          rate,
+          tmpPath,
+          edgeBin: resolvedExplicitEdgeBin,
+          publish,
+          signal: controller?.signal,
+          generation,
+          inflightRef,
+        })
+      } finally {
+        activeTempFiles.delete(tmpPath)
+      }
+    }
+
+    // 若用户显式配置了环境变量 EDGE_TTS_BIN 且文件存在，优先尊重用户指定。
+    const envEdgeBin = process.env.EDGE_TTS_BIN ? resolveExecutable([process.env.EDGE_TTS_BIN]) : ''
+    if (envEdgeBin) {
+      const tmpPath = `${cachedPath}.${randomUUID()}.tmp`
+      activeTempFiles.add(tmpPath)
+      try {
+        return await synthesizeWithEdgeCli({
+          text,
+          accent,
+          rate,
+          tmpPath,
+          edgeBin: envEdgeBin,
+          publish,
+          signal: controller?.signal,
+          generation,
+          inflightRef,
+        })
+      } catch (err) {
+        if (controller?.signal.aborted || err?.name === 'AbortError') throw err
+      } finally {
+        activeTempFiles.delete(tmpPath)
+      }
+    }
+
+    // 主引擎：零依赖纯 Node.js Edge ReadAloud，跨平台开箱即用且原生支持 AbortSignal。
+    try {
+      const buffer = await nativeEdgeSynthesize({
+        text,
+        voice,
+        rate: rateArg,
+        signal: controller?.signal,
+      })
+      if (!buffer || buffer.length < 128) {
+        throw new Error('native edge returned empty audio')
+      }
+      if (generation === inflight && !controller?.signal.aborted) {
+        const tmpPath = `${cachedPath}.${randomUUID()}.tmp`
+        activeTempFiles.add(tmpPath)
+        try {
+          fs.writeFileSync(tmpPath, buffer)
+          publish(tmpPath)
+        } catch {
+          /* 缓存落盘失败不阻断本次音频交付 */
+        } finally {
+          fs.rmSync(tmpPath, { force: true })
+          activeTempFiles.delete(tmpPath)
+        }
+      }
+      return { buffer, contentType: 'audio/mpeg', engine: 'edge-tts' }
+    } catch (err) {
+      if (controller?.signal.aborted || err?.name === 'AbortError') throw err
+      // 若本机已安装 edge-tts CLI（如用户配置了独立代理环境），再做一次在线重试。
+      const fallbackCli = !isBackground ? getFallbackEdgeCli() : ''
+      if (fallbackCli) {
+        const tmpPath = `${cachedPath}.${randomUUID()}.tmp`
+        activeTempFiles.add(tmpPath)
+        try {
+          return await synthesizeWithEdgeCli({
+            text,
+            accent,
+            rate,
+            tmpPath,
+            edgeBin: fallbackCli,
+            publish,
+            signal: controller?.signal,
+            generation,
+            inflightRef,
+          })
+        } catch {
+          /* 进入离线系统语音回退 */
+        } finally {
+          activeTempFiles.delete(tmpPath)
+        }
+      }
+      throw err
+    }
+  }
+
+  async function runOfflineFallback({ text, accent, rate }) {
+    if (process.platform === 'win32') {
+      return windowsSpeechSynthesize({
+        text,
+        accent,
+        rate,
+        powershellBin: resolvedPowershellBin || null,
+      })
+    }
+    if (process.platform === 'darwin') {
+      const tmpPath = path.join(os.tmpdir(), `eg-tts-${randomUUID().slice(0, 10)}`)
+      return macSaySynthesize({
+        text,
+        accent,
+        rate,
+        sayBin: resolvedSayBin,
+        afconvertBin: resolvedAfconvertBin,
+        tmpPath,
+      })
+    }
+    throw new Error('no local speech fallback on this platform')
   }
 
   async function synthesize(params = {}, background = false) {
@@ -303,38 +426,31 @@ export function createTtsService({ dir, getSettings = null, edgeTtsBin = null, s
     const generation = inflight
     const controller = background ? new AbortController() : null
     const job = { warmController: controller }
+    const canOnline = !hasExplicitEdgeBin || Boolean(resolvedExplicitEdgeBin)
+
     job.task = (async () => {
-      if (resolvedEdgeBin) {
-        const tmpPath = `${cachedPath}.${randomUUID()}.tmp`
-        activeTempFiles.add(tmpPath)
+      if (canOnline) {
         try {
-          const res = await synthesizeWithEdgeTts({
-            text, accent, rate, tmpPath, edgeBin: resolvedEdgeBin, signal: controller?.signal,
-            publish(file) {
-              // 已清理的旧请求仍可交付本次音频，但不能重新填充缓存。
-              if (generation !== inflight || controller?.signal.aborted) return
-              fs.renameSync(file, cachedPath)
-              pruneCacheDir(cacheDir)
-            },
+          const res = await runOnlineTts({
+            text,
+            accent,
+            rate,
+            cachedPath,
+            generation,
+            controller,
+            isBackground: background,
           })
           return { ...res, key, accent, rate }
         } catch {
           // 系统声音不进磁盘缓存，只在有前台听众时回退。
           if (job.warmController) return null
-          // execFile 的错误消息含参数和 stderr，可能有完整朗读文本。
-          console.warn('[english-gym] edge-tts failed, falling back to local say')
-        } finally {
-          activeTempFiles.delete(tmpPath)
+          // 不向日志输出朗读文本或供应商底层诊断。
+          console.warn('[english-gym] online tts failed, falling back to local speech')
         }
       }
+      if (job.warmController) return null
       try {
-        const fallback = await synthesizeWithMacSay({
-          text,
-          accent,
-          rate,
-          sayBin: resolvedSayBin,
-          afconvertBin: resolvedAfconvertBin,
-        })
+        const fallback = await runOfflineFallback({ text, accent, rate })
         return { ...fallback, key, accent, rate }
       } catch {
         throw new HttpError(503, '语音合成暂不可用，请检查网络或系统语音后重试')
@@ -350,7 +466,8 @@ export function createTtsService({ dir, getSettings = null, edgeTtsBin = null, s
   }
 
   function prepareWord(plan) {
-    if (!resolvedEdgeBin) return
+    const canOnline = !hasExplicitEdgeBin || Boolean(resolvedExplicitEdgeBin)
+    if (!canOnline) return
     wordPlan = plan
     const current = plan ? wordClips(plan, plan.settings) : new Map()
     // 快速切到 B 时保留它已经开始的合成，只撤销无人接手的过时任务。

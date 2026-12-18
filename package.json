@@ -1,6 +1,6 @@
 {
   "name": "dsh-english-gym",
-  "version": "0.9.15",
+  "version": "0.9.16",
   "type": "module",
   "scripts": {
     "build:client": "node scripts/build-client.mjs",
@@ -14,7 +14,7 @@
   "devDependencies": {
     "esbuild": "^0.25.0"
   },
-  "description": "英语健身房 Z（基于 KYCOMING/dsh-english-gym 0.9.14 二次增强）— 英美双口音朗读、单词 FSRS 拼写与循序渐进学习、短语语块与语序训练、口语实战伴随、今日精读文章、划词即时查义与独立学习模型。",
+  "description": "英语健身房 Z（基于 KYCOMING/dsh-english-gym 0.9.14 二次增强）— 零依赖跨平台英美双口音朗读（含 Windows 离线回退）、单词 FSRS 拼写与循序渐进学习、短语语块与语序训练、口语实战伴随、今日精读文章、划词即时查义与独立学习模型。",
   "license": "MIT",
   "author": "q35888 (based on KYCOMING/dsh-english-gym)",
   "homepage": "https://github.com/q35888/dsh-english-gym-z#readme",
