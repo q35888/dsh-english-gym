@@ -63,7 +63,17 @@ GitHub 风格年度学习热力图，支持按年份切换并按天回溯练过�
 
 ## 安装
 
-DSH 插件市场与 npm 上的 `dsh-english-gym` 为上游原版，不含本仓库的 Z 增强功能。安装本版请从 GitHub 仓库安装：
+npm 上的 `dsh-english-gym` 为上游原版，本 Z 增强版发布为 `dsh-english-gym-z`。推荐使用 npm 一键安装：
+
+```bash
+dsh plugin add dsh-english-gym-z
+```
+
+也可直接从 GitHub 仓库或本地目录安装：
+
+```bash
+dsh plugin add github:q35888/dsh-english-gym-z
+```
 
 ```bash
 git clone https://github.com/q35888/dsh-english-gym-z.git
@@ -72,11 +82,7 @@ npm install
 npm run build:client
 ```
 
-然后在 DeepSeek Harness 桌面端「插件」页添加该本地目录并启用，或在终端使用：
-
-```bash
-dsh plugin add github:q35888/dsh-english-gym-z
-```
+然后在 DeepSeek Harness 桌面端「插件」页添加该本地目录并启用。
 
 启用或重装后如未立即加载，请完全退出并重启 DeepSeek Harness。
 

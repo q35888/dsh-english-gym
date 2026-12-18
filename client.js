@@ -1,6 +1,6 @@
 /* Generated from src/client/ — do not edit directly. Run `npm run build:client`. */
 window.__ModuleLoader__.load({
-  id: 'dsh-english-gym',
+  id: 'dsh-english-gym-z',
   factory(require) {
     var module = { exports: {} };
     var exports = module.exports;
